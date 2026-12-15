@@ -1,0 +1,18 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+
+# IDE and user files
+.vs/
+*.user
+*.suo
+
+# Muse local progress and caches
+.muse/
+
+# Local settings, logs, and personal test photos
+settings.json
+*.log
+test-photos/
+personal-photos/

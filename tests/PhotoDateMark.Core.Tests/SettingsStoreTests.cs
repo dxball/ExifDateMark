@@ -48,6 +48,7 @@ public sealed class SettingsStoreTests : IDisposable
             WindowWidth = 1400,
             WindowHeight = 900,
             WindowMaximized = true,
+            SplitterRatio = 0.46,
         };
 
         store.Save(settings);
@@ -88,7 +89,8 @@ public sealed class SettingsStoreTests : IDisposable
               "colorPresetIndex": 99,
               "quality": 500,
               "windowWidth": 10,
-              "windowHeight": 10
+              "windowHeight": 10,
+              "splitterRatio": 0.99
             }
             """);
 
@@ -99,6 +101,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(100, result.Settings.Quality);
         Assert.Equal(1100, result.Settings.WindowWidth);
         Assert.Equal(700, result.Settings.WindowHeight);
+        Assert.Equal(0.75, result.Settings.SplitterRatio);
     }
 
     public void Dispose()

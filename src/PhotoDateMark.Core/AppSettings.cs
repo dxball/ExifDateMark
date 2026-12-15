@@ -17,12 +17,15 @@ public sealed record AppSettings
     public bool PreserveExif { get; init; } = true;
     public bool RemoveGps { get; init; } = true;
     public bool IncludeSubfolders { get; init; }
+    public bool IncludeShadow { get; init; } = true;
+    public double OutlineWidthPercent { get; init; } = 4.5;
     public bool SetOutputFileTimeToExifTime { get; init; }
     public int? WindowLeft { get; init; }
     public int? WindowTop { get; init; }
     public int WindowWidth { get; init; } = 1280;
     public int WindowHeight { get; init; } = 800;
     public bool WindowMaximized { get; init; }
+    public double SplitterRatio { get; init; } = 0.58;
 
     public static AppSettings Default { get; } = new();
 
@@ -40,6 +43,8 @@ public sealed record AppSettings
             Quality = Math.Clamp(Quality, 70, 100),
             WindowWidth = Math.Max(1100, WindowWidth),
             WindowHeight = Math.Max(700, WindowHeight),
+            OutlineWidthPercent = double.IsFinite(OutlineWidthPercent) ? Math.Clamp(OutlineWidthPercent, 0, 12) : 4.5,
+            SplitterRatio = double.IsFinite(SplitterRatio) ? Math.Clamp(SplitterRatio, 0.3, 0.75) : 0.58,
         };
     }
 

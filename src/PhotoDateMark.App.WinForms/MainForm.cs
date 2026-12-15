@@ -10,10 +10,14 @@ public sealed class MainForm : Form
     private readonly ListView _list = new();
     private readonly PreviewControl _preview = new();
     private readonly Label _zoomLabel = new();
+    private readonly SplitContainer _mainSplit = new();
     private Image? _previewWatermarkImage;
     private Image? _previewOriginalImage;
     private string? _previewPath;
     private readonly Label _status = new();
+    private readonly ProgressBar _progressBar = new();
+    private readonly Label _etaLabel = new();
+    private bool _isBusy;
     private readonly ComboBox _colorPreset = new();
     private readonly ComboBox _outputFormat = new();
     private readonly ComboBox _outputLocation = new();
@@ -21,6 +25,8 @@ public sealed class MainForm : Form
     private readonly CheckBox _preserveExif = new();
     private readonly CheckBox _removeGps = new();
     private readonly CheckBox _includeSubfolders = new();
+    private readonly CheckBox _includeShadow = new();
+    private readonly NumericUpDown _outlineWidth = new();
     private readonly Button _processCurrent = new();
     private readonly Button _processChecked = new();
     private readonly Button _cancel = new();
@@ -73,7 +79,17 @@ public sealed class MainForm : Form
         AllowDrop = true;
         DragEnter += OnDragEnter;
         DragDrop += OnDragDrop;
-        FormClosing += (_, _) => SaveCurrentSettings();
+        FormClosing += (_, e) =>
+        {
+            if (_isBusy)
+            {
+                e.Cancel = true;
+                _status.Text = "處理中，請先按取消並等待目前項目完成。";
+                return;
+            }
+
+            SaveCurrentSettings();
+        };
 
         BuildLayout();
         if (loadResult.RecoveredFromCorruption)
@@ -89,18 +105,25 @@ public sealed class MainForm : Form
 
     private void BuildLayout()
     {
+        _loadingSettings = true;
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 2,
+            ColumnCount = 1,
+            RowCount = 3,
             Padding = new Padding(10),
         };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
         Controls.Add(root);
+
+        _mainSplit.Dock = DockStyle.Fill;
+        _mainSplit.Orientation = Orientation.Vertical;
+        _mainSplit.SplitterWidth = 8;
+        _mainSplit.SplitterMoved += (_, _) => SaveCurrentSettings();
+        root.Controls.Add(_mainSplit, 0, 0);
+        Shown += (_, _) => ApplySplitterRatio();
 
         var left = new TableLayoutPanel
         {
@@ -110,7 +133,7 @@ public sealed class MainForm : Form
         };
         left.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(left, 0, 0);
+        _mainSplit.Panel1.Controls.Add(left);
 
         var toolbar = new FlowLayoutPanel
         {
@@ -151,9 +174,9 @@ public sealed class MainForm : Form
             Padding = new Padding(10, 0, 0, 0),
         };
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 68));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 32));
-        root.Controls.Add(right, 1, 0);
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+        _mainSplit.Panel2.Controls.Add(right);
 
         var previewToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         var fitButton = CreateButton("符合視窗", (_, _) => _preview.Fit());
@@ -180,8 +203,14 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             ColumnCount = 2,
             RowCount = 8,
+            AutoScroll = true,
             Padding = new Padding(0, 10, 0, 0),
         };
+        for (var row = 0; row < 7; row++)
+        {
+            settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        }
+        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         right.Controls.Add(settings, 0, 2);
@@ -210,6 +239,30 @@ public sealed class MainForm : Form
         _shadowColorButton.Click += async (_, _) => await ChooseColorAsync(isText: false);
         customColors.Controls.Add(_textColorButton);
         customColors.Controls.Add(_shadowColorButton);
+        _includeShadow.Text = "陰影";
+        _includeShadow.Checked = _settings.IncludeShadow;
+        _includeShadow.AutoSize = true;
+        _includeShadow.Margin = new Padding(12, 8, 0, 0);
+        _includeShadow.CheckedChanged += async (_, _) =>
+        {
+            SaveCurrentSettings();
+            await UpdatePreviewAsync();
+        };
+        customColors.Controls.Add(_includeShadow);
+        var outlineLabel = new Label { Text = "外框 %", AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
+        _outlineWidth.Minimum = 0;
+        _outlineWidth.Maximum = 12;
+        _outlineWidth.DecimalPlaces = 1;
+        _outlineWidth.Increment = 0.5m;
+        _outlineWidth.Value = (decimal)Math.Clamp(_settings.OutlineWidthPercent, 0, 12);
+        _outlineWidth.Width = 70;
+        _outlineWidth.ValueChanged += async (_, _) =>
+        {
+            SaveCurrentSettings();
+            await UpdatePreviewAsync();
+        };
+        customColors.Controls.Add(outlineLabel);
+        customColors.Controls.Add(_outlineWidth);
         UpdateColorButtons();
         AddSetting(settings, 1, "自訂顏色", customColors);
 
@@ -243,7 +296,7 @@ public sealed class MainForm : Form
 
         _quality.Minimum = 70;
         _quality.Maximum = 100;
-        _quality.Value = _settings.Quality;
+        _quality.Value = Math.Clamp(_settings.Quality, 70, 100);
         _quality.ValueChanged += (_, _) => SaveCurrentSettings();
         AddSetting(settings, 4, "品質", _quality);
 
@@ -293,18 +346,39 @@ public sealed class MainForm : Form
         _exportReport.Click += (_, _) => ExportReport();
         actions.Controls.Add(_processCurrent);
         actions.Controls.Add(_processChecked);
-        actions.Controls.Add(_cancel);
         actions.Controls.Add(_retryFailed);
         actions.Controls.Add(_exportReport);
         settings.Controls.Add(actions, 0, 7);
         settings.SetColumnSpan(actions, 2);
 
+        var progressPanel = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, 6, 0, 0),
+        };
+        _cancel.AutoSize = false;
+        _cancel.Dock = DockStyle.Right;
+        _cancel.Width = 90;
+        _cancel.Margin = new Padding(8, 0, 0, 0);
+        _etaLabel.Text = "ETA：--:--";
+        _etaLabel.Dock = DockStyle.Right;
+        _etaLabel.Width = 190;
+        _etaLabel.TextAlign = ContentAlignment.MiddleCenter;
+        _etaLabel.ForeColor = SystemColors.ControlText;
+        _progressBar.Dock = DockStyle.Fill;
+        _progressBar.Minimum = 0;
+        _progressBar.Maximum = 100;
+        _progressBar.Value = 0;
+        progressPanel.Controls.Add(_progressBar);
+        progressPanel.Controls.Add(_etaLabel);
+        progressPanel.Controls.Add(_cancel);
+        root.Controls.Add(progressPanel, 0, 1);
+
         _loadingSettings = false;
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
         _status.Text = "拖放照片或資料夾到視窗，或使用左上方按鈕加入。";
-        root.Controls.Add(_status, 0, 1);
-        root.SetColumnSpan(_status, 2);
+        root.Controls.Add(_status, 0, 2);
     }
 
     private static Button CreateButton(string text, EventHandler handler)
@@ -360,10 +434,17 @@ public sealed class MainForm : Form
             return;
         }
 
-        SetBusy(true, $"正在掃描 {files.Count} 張照片…");
+        SetBusy(true, $"正在掃描 {files.Count} 張照片…", files.Count);
         try
         {
-            var results = await Task.Run(() => files.Select(_scanner.Scan).ToList());
+            var scanStartedAt = DateTime.UtcNow;
+            var results = new List<PhotoScanResult>();
+            for (var index = 0; index < files.Count; index++)
+            {
+                var file = files[index];
+                results.Add(await Task.Run(() => _scanner.Scan(file)));
+                UpdateProgress(index + 1, files.Count, DateTime.UtcNow - scanStartedAt);
+            }
             foreach (var result in results)
             {
                 var item = new ListViewItem(result.FileName)
@@ -436,7 +517,7 @@ public sealed class MainForm : Form
         {
             var colors = CurrentColors;
             var isNewPhoto = !string.Equals(_previewPath, photo.Path, StringComparison.OrdinalIgnoreCase);
-            var watermarkBytes = await Task.Run(() => _processor.CreatePreview(photo, colors));
+            var watermarkBytes = await Task.Run(() => _processor.CreatePreview(photo, colors, includeShadow: _includeShadow.Checked, outlineWidthPercent: (double)_outlineWidth.Value));
             var watermarkImage = ImageFromBytes(watermarkBytes);
             Image? originalImage = _previewOriginalImage;
             if (isNewPhoto || originalImage is null)
@@ -515,6 +596,23 @@ public sealed class MainForm : Form
             : Color.White;
     }
 
+    private void ApplySplitterRatio()
+    {
+        if (_mainSplit.Width <= 360 + 420 + _mainSplit.SplitterWidth)
+        {
+            return;
+        }
+
+        _loadingSettings = true;
+        _mainSplit.Panel1MinSize = 360;
+        _mainSplit.Panel2MinSize = 420;
+        _mainSplit.SplitterDistance = Math.Clamp(
+            (int)(_mainSplit.Width * _settings.SplitterRatio),
+            _mainSplit.Panel1MinSize,
+            _mainSplit.Width - _mainSplit.Panel2MinSize - _mainSplit.SplitterWidth);
+        _loadingSettings = false;
+    }
+
     private void SaveCurrentSettings()
     {
         if (_loadingSettings)
@@ -537,11 +635,16 @@ public sealed class MainForm : Form
                 PreserveExif = _preserveExif.Checked,
                 RemoveGps = _removeGps.Checked,
                 IncludeSubfolders = _includeSubfolders.Checked,
+                IncludeShadow = _includeShadow.Checked,
+                OutlineWidthPercent = (double)_outlineWidth.Value,
                 WindowLeft = bounds.Left,
                 WindowTop = bounds.Top,
                 WindowWidth = bounds.Width,
                 WindowHeight = bounds.Height,
                 WindowMaximized = WindowState == FormWindowState.Maximized,
+                SplitterRatio = _mainSplit.Width > 0
+                    ? (double)_mainSplit.SplitterDistance / _mainSplit.Width
+                    : _settings.SplitterRatio,
             };
             _settingsStore.Save(_settings);
         }
@@ -571,7 +674,9 @@ public sealed class MainForm : Form
             _customOutputFolder,
             (int)_quality.Value,
             _preserveExif.Checked,
-            _removeGps.Checked);
+            _removeGps.Checked,
+            IncludeShadow: _includeShadow.Checked,
+            OutlineWidthPercent: (double)_outlineWidth.Value);
 
     private async Task ProcessAsync(bool onlyCurrent)
     {
@@ -592,7 +697,8 @@ public sealed class MainForm : Form
 
         _processingCancellation = new CancellationTokenSource();
         var cancellationToken = _processingCancellation.Token;
-        SetBusy(true, $"正在處理 {photos.Count} 張照片…");
+        SetBusy(true, $"正在處理 {photos.Count} 張照片…", photos.Count);
+        var startedAt = DateTime.UtcNow;
         var success = 0;
         var failed = 0;
         var cancelled = 0;
@@ -639,6 +745,7 @@ public sealed class MainForm : Form
                 finally
                 {
                     var done = Interlocked.Increment(ref completed);
+                    UpdateProgress(done, photos.Count, DateTime.UtcNow - startedAt);
                     _status.Text = $"處理中：{done}/{photos.Count}，成功 {success}，失敗 {failed}，取消 {cancelled}。";
                 }
             });
@@ -694,15 +801,51 @@ public sealed class MainForm : Form
         _status.Text = "清單已清除。";
     }
 
-    private void SetBusy(bool busy, string? status = null)
+    private void SetBusy(bool busy, string? status = null, int total = 0)
     {
-        _processCurrent.Enabled = !busy;
-        _processChecked.Enabled = !busy;
+        _isBusy = busy;
+        _mainSplit.Enabled = !busy;
+        AllowDrop = !busy;
+        UseWaitCursor = busy;
         _cancel.Enabled = busy && _processingCancellation is not null;
+        if (busy)
+        {
+            _progressBar.Style = total > 0 ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            _progressBar.Maximum = Math.Max(1, total);
+            _progressBar.Value = 0;
+            _etaLabel.Text = "ETA：計算中…";
+        }
+        else
+        {
+            _progressBar.Style = ProgressBarStyle.Continuous;
+            if (_progressBar.Maximum > 0)
+            {
+                _progressBar.Value = _progressBar.Maximum;
+            }
+            _etaLabel.Text = "ETA：00:00";
+        }
+
         if (status is not null)
         {
             _status.Text = status;
         }
+    }
+
+    private void UpdateProgress(int completed, int total, TimeSpan elapsed)
+    {
+        _progressBar.Maximum = Math.Max(1, total);
+        _progressBar.Value = Math.Clamp(completed, 0, _progressBar.Maximum);
+        var eta = ProgressEstimator.EstimateRemaining(elapsed, completed, total);
+        _etaLabel.Text = eta is null
+            ? "ETA：計算中…"
+            : $"ETA：{FormatDuration(eta.Value)}（{completed}/{total}）";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        return duration.TotalHours >= 1
+            ? duration.ToString(@"hh\:mm\:ss")
+            : duration.ToString(@"mm\:ss");
     }
 
     private void OnDragEnter(object? sender, DragEventArgs e)

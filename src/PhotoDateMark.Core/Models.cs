@@ -101,9 +101,12 @@ public sealed record ProcessingOptions(
     int Quality = 95,
     bool PreserveExif = true,
     bool RemoveGps = true,
-    bool SetOutputFileTimeToExifTime = false)
+    bool SetOutputFileTimeToExifTime = false,
+    bool IncludeShadow = true,
+    double OutlineWidthPercent = 4.5)
 {
     public int NormalizedQuality => Math.Clamp(Quality, 70, 100);
+    public double NormalizedOutlineWidthPercent => Math.Clamp(OutlineWidthPercent, 0, 12);
 }
 
 public sealed record ProcessingResult(

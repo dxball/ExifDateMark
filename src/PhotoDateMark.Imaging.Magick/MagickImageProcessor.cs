@@ -14,20 +14,33 @@ public sealed class MagickImageProcessor
         WatermarkColors colors,
         int maxWidth = 1400,
         int maxHeight = 1000,
-        bool showWatermark = true)
+        bool showWatermark = true,
+        bool includeShadow = true,
+        double outlineWidthPercent = 4.5)
     {
-        using var image = LoadOriented(photo.Path);
-        if (showWatermark && photo.ExifTime is not null)
+        var readSettings = new MagickReadSettings
         {
-            DrawWatermark(image, photo.ExifTime.Value, colors);
-        }
-
+            Width = (uint)maxWidth,
+            Height = (uint)maxHeight,
+        };
+        using var image = LoadOriented(photo.Path, readSettings);
         if (image.Width > maxWidth || image.Height > maxHeight)
         {
             image.Resize(new MagickGeometry((uint)maxWidth, (uint)maxHeight));
         }
 
-        return image.ToByteArray(MagickFormat.Png);
+        if (showWatermark && photo.ExifTime is not null)
+        {
+            DrawWatermark(image, photo.ExifTime.Value, colors, includeShadow, outlineWidthPercent);
+        }
+
+        if (image.HasAlpha)
+        {
+            return image.ToByteArray(MagickFormat.Png);
+        }
+
+        image.Quality = 88;
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     public ProcessingResult Process(
@@ -57,7 +70,7 @@ public sealed class MagickImageProcessor
                 image.Alpha(AlphaAction.Remove);
             }
 
-            DrawWatermark(image, photo.ExifTime.Value, options.Colors);
+            DrawWatermark(image, photo.ExifTime.Value, options.Colors, options.IncludeShadow, options.NormalizedOutlineWidthPercent);
             ConfigureMetadata(image, options);
             ConfigureEncoding(image, outputFormat, options.NormalizedQuality);
 
@@ -111,38 +124,77 @@ public sealed class MagickImageProcessor
         }
     }
 
-    private static MagickImage LoadOriented(string path)
+    private static MagickImage LoadOriented(string path, MagickReadSettings? readSettings = null)
     {
-        var image = new MagickImage(path);
+        var image = readSettings is null ? new MagickImage(path) : new MagickImage(path, readSettings);
         image.AutoOrient();
         return image;
     }
 
-    private void DrawWatermark(MagickImage image, DateTime exifTime, WatermarkColors colors)
+    private void DrawWatermark(
+        MagickImage image,
+        DateTime exifTime,
+        WatermarkColors colors,
+        bool includeShadow,
+        double outlineWidthPercent)
     {
         var text = exifTime.ToString(_style.DateTimeFormat, CultureInfo.InvariantCulture);
         var fontSize = Math.Max(12d, Math.Min(image.Width, image.Height) * _style.FontSizeRatioOfShortSide);
         var marginX = image.Width * _style.HorizontalMarginRatio;
         var marginY = image.Height * _style.VerticalMarginRatio;
-        var x = image.Width - marginX;
-        var y = image.Height - marginY;
-        var outlineWidth = Math.Max(0.75d, fontSize * 0.045);
+        var outlineWidth = fontSize * Math.Clamp(outlineWidthPercent, 0, 12) / 100d;
         var shadowOffset = fontSize * 0.03;
         var shadowBlur = Math.Max(0.5d, fontSize * 0.02);
 
-        using var shadow = new MagickImage(MagickColors.Transparent, image.Width, image.Height);
-        CreateTextDrawable(fontSize, colors.Shadow, colors.Shadow, outlineWidth)
-            .Text(x + shadowOffset, y + shadowOffset, text)
-            .Draw(shadow);
-        shadow.Blur(0, shadowBlur);
-        shadow.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 0.35);
-        image.Composite(shadow, CompositeOperator.Over);
+        // Only allocate the bottom-right watermark region. Allocating and blurring
+        // full-size transparent layers dominates processing time for large photos.
+        var padding = Math.Ceiling(fontSize * 0.35 + outlineWidth + shadowBlur * 3);
+        var overlayWidth = (uint)Math.Min(
+            image.Width,
+            Math.Ceiling(fontSize * 12.5 + marginX + padding));
+        var overlayHeight = (uint)Math.Min(
+            image.Height,
+            Math.Ceiling(fontSize * 1.8 + marginY + padding));
+        var overlayX = (int)(image.Width - overlayWidth);
+        var overlayY = (int)(image.Height - overlayHeight);
+        var textX = overlayWidth - marginX;
+        var textY = overlayHeight - marginY;
 
-        using var overlay = new MagickImage(MagickColors.Transparent, image.Width, image.Height);
-        CreateTextDrawable(fontSize, colors.Text, colors.Shadow, outlineWidth)
-            .Text(x, y, text)
+        if (includeShadow)
+        {
+            // Render and blur the soft shadow at half resolution, then upscale it.
+            // The blur hides the lower resolution while cutting shadow cost by ~75%.
+            const double shadowScale = 0.5;
+            var shadowWidth = Math.Max(1u, (uint)Math.Ceiling(overlayWidth * shadowScale));
+            var shadowHeight = Math.Max(1u, (uint)Math.Ceiling(overlayHeight * shadowScale));
+            using var shadow = new MagickImage(MagickColors.Transparent, shadowWidth, shadowHeight);
+            CreateTextDrawable(
+                    fontSize * shadowScale,
+                    colors.Shadow,
+                    colors.Shadow,
+                    outlineWidth * shadowScale)
+                .Text((textX + shadowOffset) * shadowScale, (textY + shadowOffset) * shadowScale, text)
+                .Draw(shadow);
+            shadow.Blur(0, shadowBlur * shadowScale);
+            shadow.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 0.35);
+            shadow.Resize(overlayWidth, overlayHeight);
+            image.Composite(shadow, overlayX, overlayY, CompositeOperator.Over);
+        }
+
+        using var overlay = new MagickImage(MagickColors.Transparent, overlayWidth, overlayHeight);
+        if (outlineWidth > 0)
+        {
+            // Paint the outline first, then the fill. A centered stroke painted
+            // together with the fill eats into the text color.
+            CreateTextDrawable(fontSize, colors.Shadow, colors.Shadow, outlineWidth * 2)
+                .Text(textX, textY, text)
+                .Draw(overlay);
+        }
+
+        CreateTextDrawable(fontSize, colors.Text, colors.Text, 0)
+            .Text(textX, textY, text)
             .Draw(overlay);
-        image.Composite(overlay, CompositeOperator.Over);
+        image.Composite(overlay, overlayX, overlayY, CompositeOperator.Over);
     }
 
     private static IDrawables<ushort> CreateTextDrawable(

@@ -1,0 +1,56 @@
+{
+    "tasks": [
+        {
+            "args": [
+                "build",
+                "${workspaceFolder}/src/PhotoDateMark.App.WinForms/PhotoDateMark.App.WinForms.csproj",
+                "--configuration",
+                "Debug"
+            ],
+            "command": "dotnet",
+            "group": {
+                "isDefault": true,
+                "kind": "build"
+            },
+            "label": "build PhotoDateMark",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+                    "DOTNET_NOLOGO": "1",
+                    "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                    "TEMP": "${workspaceFolder}\\.Muse\\tmp",
+                    "TMP": "${workspaceFolder}\\.Muse\\tmp"
+                }
+            },
+            "problemMatcher": "$msCompile",
+            "type": "process"
+        },
+        {
+            "args": [
+                "test",
+                "${workspaceFolder}/tests/PhotoDateMark.Core.Tests/PhotoDateMark.Core.Tests.csproj",
+                "--configuration",
+                "Debug"
+            ],
+            "command": "dotnet",
+            "group": "test",
+            "label": "test PhotoDateMark",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "env": {
+                    "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+                    "DOTNET_NOLOGO": "1",
+                    "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                    "TEMP": "${workspaceFolder}\\.Muse\\tmp",
+                    "TMP": "${workspaceFolder}\\.Muse\\tmp"
+                }
+            },
+            "problemMatcher": "$msCompile",
+            "type": "process"
+        }
+    ],
+    "version": "2.0.0"
+}

@@ -1,0 +1,22 @@
+{
+    "configurations": [
+        {
+            "args": [],
+            "console": "internalConsole",
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                "TEMP": "${workspaceFolder}\\.Muse\\tmp",
+                "TMP": "${workspaceFolder}\\.Muse\\tmp"
+            },
+            "name": "PhotoDateMark Debug",
+            "preLaunchTask": "build PhotoDateMark",
+            "program": "${workspaceFolder}/src/PhotoDateMark.App.WinForms/bin/Debug/net10.0-windows/PhotoDateMark.App.WinForms.dll",
+            "request": "launch",
+            "stopAtEntry": false,
+            "type": "coreclr"
+        }
+    ],
+    "version": "0.2.0"
+}

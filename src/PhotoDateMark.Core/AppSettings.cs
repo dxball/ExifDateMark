@@ -1,0 +1,138 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace PhotoDateMark.Core;
+
+public sealed record AppSettings
+{
+    public int Version { get; init; } = 1;
+    public string TextColor { get; init; } = "#FFFFFF";
+    public string ShadowColor { get; init; } = "#000000";
+    public int ColorPresetIndex { get; init; }
+    public OutputFormat OutputFormat { get; init; } = OutputFormat.KeepOriginal;
+    public OutputLocationMode OutputLocationMode { get; init; } = OutputLocationMode.OriginalFolder;
+    public string? CustomOutputFolder { get; init; }
+    public string? LastImportFolder { get; init; }
+    public int Quality { get; init; } = 95;
+    public bool PreserveExif { get; init; } = true;
+    public bool RemoveGps { get; init; } = true;
+    public bool IncludeSubfolders { get; init; }
+    public bool SetOutputFileTimeToExifTime { get; init; }
+    public int? WindowLeft { get; init; }
+    public int? WindowTop { get; init; }
+    public int WindowWidth { get; init; } = 1280;
+    public int WindowHeight { get; init; } = 800;
+    public bool WindowMaximized { get; init; }
+
+    public static AppSettings Default { get; } = new();
+
+    public WatermarkColors Colors =>
+        new(RgbColor.FromHex(TextColor), RgbColor.FromHex(ShadowColor));
+
+    public AppSettings Normalize()
+    {
+        return this with
+        {
+            Version = 1,
+            TextColor = NormalizeColor(TextColor, "#FFFFFF"),
+            ShadowColor = NormalizeColor(ShadowColor, "#000000"),
+            ColorPresetIndex = ColorPresetIndex is >= 0 and <= 5 ? ColorPresetIndex : 0,
+            Quality = Math.Clamp(Quality, 70, 100),
+            WindowWidth = Math.Max(1100, WindowWidth),
+            WindowHeight = Math.Max(700, WindowHeight),
+        };
+    }
+
+    private static string NormalizeColor(string? value, string fallback)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(value) ? fallback : RgbColor.FromHex(value).ToHex();
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+}
+
+public sealed record SettingsLoadResult(
+    AppSettings Settings,
+    bool RecoveredFromCorruption = false,
+    string? BackupPath = null);
+
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly string _path;
+
+    public SettingsStore(string path)
+    {
+        _path = Path.GetFullPath(path);
+    }
+
+    public SettingsLoadResult Load()
+    {
+        if (!File.Exists(_path))
+        {
+            return new SettingsLoadResult(AppSettings.Default);
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_path);
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
+                ?? throw new JsonException("Settings JSON was empty.");
+            return new SettingsLoadResult(settings.Normalize());
+        }
+        catch
+        {
+            var backupPath = CreateBackupPath();
+            File.Copy(_path, backupPath, overwrite: false);
+            return new SettingsLoadResult(AppSettings.Default, true, backupPath);
+        }
+    }
+
+    public void Save(AppSettings settings)
+    {
+        var directory = Path.GetDirectoryName(_path)
+            ?? throw new InvalidOperationException("Settings path has no directory.");
+        Directory.CreateDirectory(directory);
+
+        var tempPath = Path.Combine(directory, $".settings.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            var json = JsonSerializer.Serialize(settings.Normalize(), JsonOptions);
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+        }
+    }
+
+    private string CreateBackupPath()
+    {
+        var directory = Path.GetDirectoryName(_path)!;
+        var fileName = Path.GetFileNameWithoutExtension(_path);
+        var extension = Path.GetExtension(_path);
+        var timestamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        var candidate = Path.Combine(directory, $"{fileName}.corrupt-{timestamp}{extension}.bak");
+        for (var index = 1; File.Exists(candidate); index++)
+        {
+            candidate = Path.Combine(directory, $"{fileName}.corrupt-{timestamp}-{index}{extension}.bak");
+        }
+
+        return candidate;
+    }
+}

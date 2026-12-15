@@ -88,7 +88,9 @@ public sealed record PhotoScanResult(
     string? Message = null)
 {
     public string FileName => System.IO.Path.GetFileName(Path);
-    public bool CanProcess => Status == PhotoStatus.Ready && ExifTime is not null;
+    public bool CanProcess =>
+        Status is PhotoStatus.Ready or PhotoStatus.Failed or PhotoStatus.Completed &&
+        ExifTime is not null;
 }
 
 public sealed record ProcessingOptions(

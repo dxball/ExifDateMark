@@ -8,7 +8,11 @@ public sealed class MainForm : Form
     private readonly PhotoScanner _scanner = new();
     private readonly MagickImageProcessor _processor = new();
     private readonly ListView _list = new();
-    private readonly PictureBox _preview = new();
+    private readonly PreviewControl _preview = new();
+    private readonly Label _zoomLabel = new();
+    private Image? _previewWatermarkImage;
+    private Image? _previewOriginalImage;
+    private string? _previewPath;
     private readonly Label _status = new();
     private readonly ComboBox _colorPreset = new();
     private readonly ComboBox _outputFormat = new();
@@ -20,21 +24,62 @@ public sealed class MainForm : Form
     private readonly Button _processCurrent = new();
     private readonly Button _processChecked = new();
     private readonly Button _cancel = new();
+    private readonly Button _exportReport = new();
+    private readonly Button _retryFailed = new();
+    private List<ProcessingReportEntry> _lastReport = [];
+    private readonly Button _textColorButton = new();
+    private readonly Button _shadowColorButton = new();
+    private readonly SettingsStore _settingsStore = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "PhotoDateMark",
+        "settings.json"));
+    private AppSettings _settings = AppSettings.Default;
+    private WatermarkColors _colors = WatermarkColors.WhiteOnBlack;
+    private bool _loadingSettings;
     private CancellationTokenSource? _processingCancellation;
     private string? _customOutputFolder;
 
     public MainForm(IEnumerable<string>? initialPaths = null)
     {
+        var loadResult = _settingsStore.Load();
+        _settings = loadResult.Settings;
+        _colors = _settings.Colors;
+        _customOutputFolder = _settings.CustomOutputFolder;
+
         Text = "PhotoDateMark－照片日期時間浮水印（Prototype）";
-        Width = 1280;
-        Height = 800;
+        Width = _settings.WindowWidth;
+        Height = _settings.WindowHeight;
         MinimumSize = new Size(1100, 700);
         StartPosition = FormStartPosition.CenterScreen;
+        if (_settings.WindowLeft is not null && _settings.WindowTop is not null)
+        {
+            var bounds = new Rectangle(
+                _settings.WindowLeft.Value,
+                _settings.WindowTop.Value,
+                _settings.WindowWidth,
+                _settings.WindowHeight);
+            if (Screen.AllScreens.Any(screen => screen.WorkingArea.IntersectsWith(bounds)))
+            {
+                StartPosition = FormStartPosition.Manual;
+                Location = bounds.Location;
+            }
+        }
+
+        if (_settings.WindowMaximized)
+        {
+            WindowState = FormWindowState.Maximized;
+        }
+
         AllowDrop = true;
         DragEnter += OnDragEnter;
         DragDrop += OnDragDrop;
+        FormClosing += (_, _) => SaveCurrentSettings();
 
         BuildLayout();
+        if (loadResult.RecoveredFromCorruption)
+        {
+            _status.Text = $"設定檔損壞，已備份並回復預設值：{loadResult.BackupPath}";
+        }
 
         if (initialPaths is not null)
         {
@@ -77,6 +122,8 @@ public sealed class MainForm : Form
         toolbar.Controls.Add(CreateButton("移除選取", (_, _) => RemoveSelected()));
         toolbar.Controls.Add(CreateButton("清除清單", (_, _) => ClearList()));
         _includeSubfolders.Text = "包含子資料夾";
+        _includeSubfolders.Checked = _settings.IncludeSubfolders;
+        _includeSubfolders.CheckedChanged += (_, _) => SaveCurrentSettings();
         _includeSubfolders.AutoSize = true;
         _includeSubfolders.Margin = new Padding(12, 8, 0, 0);
         toolbar.Controls.Add(_includeSubfolders);
@@ -99,45 +146,82 @@ public sealed class MainForm : Form
         var right = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            RowCount = 2,
+            RowCount = 3,
             ColumnCount = 1,
             Padding = new Padding(10, 0, 0, 0),
         };
+        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         right.RowStyles.Add(new RowStyle(SizeType.Percent, 68));
         right.RowStyles.Add(new RowStyle(SizeType.Percent, 32));
         root.Controls.Add(right, 1, 0);
 
+        var previewToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var fitButton = CreateButton("符合視窗", (_, _) => _preview.Fit());
+        var watermarkButton = CreateButton("檢視浮水印", (_, _) => _preview.ViewWatermark());
+        var originalButton = new Button { Text = "按住原圖對照", AutoSize = true };
+        originalButton.MouseDown += (_, _) => { _preview.ShowOriginal = true; _preview.RefreshImage(); };
+        originalButton.MouseUp += (_, _) => { _preview.ShowOriginal = false; _preview.RefreshImage(); };
+        originalButton.MouseLeave += (_, _) => { _preview.ShowOriginal = false; _preview.RefreshImage(); };
+        _zoomLabel.Text = "100%";
+        _zoomLabel.AutoSize = true;
+        _zoomLabel.Margin = new Padding(12, 8, 0, 0);
+        _preview.ZoomChanged += (_, scale) => _zoomLabel.Text = $"{scale:P0}";
+        previewToolbar.Controls.Add(fitButton);
+        previewToolbar.Controls.Add(watermarkButton);
+        previewToolbar.Controls.Add(originalButton);
+        previewToolbar.Controls.Add(_zoomLabel);
+        right.Controls.Add(previewToolbar, 0, 0);
+
         _preview.Dock = DockStyle.Fill;
-        _preview.SizeMode = PictureBoxSizeMode.Zoom;
-        _preview.BorderStyle = BorderStyle.FixedSingle;
-        _preview.BackColor = Color.FromArgb(32, 32, 32);
-        right.Controls.Add(_preview, 0, 0);
+        right.Controls.Add(_preview, 0, 1);
 
         var settings = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 7,
+            RowCount = 8,
             Padding = new Padding(0, 10, 0, 0),
         };
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        right.Controls.Add(settings, 0, 1);
+        right.Controls.Add(settings, 0, 2);
 
+        _loadingSettings = true;
         _colorPreset.DropDownStyle = ComboBoxStyle.DropDownList;
         _colorPreset.Items.AddRange(WatermarkColors.Presets.Select(preset => preset.Name).ToArray());
-        _colorPreset.SelectedIndex = 0;
-        _colorPreset.SelectedIndexChanged += async (_, _) => await UpdatePreviewAsync();
+        _colorPreset.Items.Add("自訂");
+        _colorPreset.SelectedIndex = _settings.ColorPresetIndex;
+        _colorPreset.SelectedIndexChanged += async (_, _) =>
+        {
+            if (!_loadingSettings && _colorPreset.SelectedIndex < WatermarkColors.Presets.Count)
+            {
+                _colors = WatermarkColors.Presets[_colorPreset.SelectedIndex].Colors;
+                UpdateColorButtons();
+                SaveCurrentSettings();
+                await UpdatePreviewAsync();
+            }
+        };
         AddSetting(settings, 0, "浮水印顏色", _colorPreset);
+
+        var customColors = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        _textColorButton.AutoSize = true;
+        _shadowColorButton.AutoSize = true;
+        _textColorButton.Click += async (_, _) => await ChooseColorAsync(isText: true);
+        _shadowColorButton.Click += async (_, _) => await ChooseColorAsync(isText: false);
+        customColors.Controls.Add(_textColorButton);
+        customColors.Controls.Add(_shadowColorButton);
+        UpdateColorButtons();
+        AddSetting(settings, 1, "自訂顏色", customColors);
 
         _outputFormat.DropDownStyle = ComboBoxStyle.DropDownList;
         _outputFormat.Items.AddRange(["保持原格式", "JPG", "PNG"]);
-        _outputFormat.SelectedIndex = 0;
-        AddSetting(settings, 1, "輸出格式", _outputFormat);
+        _outputFormat.SelectedIndex = (int)_settings.OutputFormat;
+        _outputFormat.SelectedIndexChanged += (_, _) => SaveCurrentSettings();
+        AddSetting(settings, 2, "輸出格式", _outputFormat);
 
         _outputLocation.DropDownStyle = ComboBoxStyle.DropDownList;
         _outputLocation.Items.AddRange(["原資料夾", "timestamped 子資料夾", "自選資料夾"]);
-        _outputLocation.SelectedIndex = 0;
+        _outputLocation.SelectedIndex = (int)_settings.OutputLocationMode;
         _outputLocation.SelectedIndexChanged += (_, _) =>
         {
             if (_outputLocation.SelectedIndex == 2)
@@ -153,29 +237,33 @@ public sealed class MainForm : Form
                     _outputLocation.SelectedIndex = 0;
                 }
             }
+            SaveCurrentSettings();
         };
-        AddSetting(settings, 2, "輸出位置", _outputLocation);
+        AddSetting(settings, 3, "輸出位置", _outputLocation);
 
         _quality.Minimum = 70;
         _quality.Maximum = 100;
-        _quality.Value = 95;
-        AddSetting(settings, 3, "品質", _quality);
+        _quality.Value = _settings.Quality;
+        _quality.ValueChanged += (_, _) => SaveCurrentSettings();
+        AddSetting(settings, 4, "品質", _quality);
 
         _preserveExif.Text = "保留 EXIF";
-        _preserveExif.Checked = true;
+        _preserveExif.Checked = _settings.PreserveExif;
         _preserveExif.AutoSize = true;
-        _preserveExif.CheckedChanged += (_, _) => _removeGps.Enabled = _preserveExif.Checked;
-        AddSetting(settings, 4, string.Empty, _preserveExif);
+        _preserveExif.CheckedChanged += (_, _) => { _removeGps.Enabled = _preserveExif.Checked; SaveCurrentSettings(); };
+        AddSetting(settings, 5, string.Empty, _preserveExif);
 
         _removeGps.Text = "移除 GPS";
-        _removeGps.Checked = true;
+        _removeGps.Checked = _settings.RemoveGps;
+        _removeGps.Enabled = _preserveExif.Checked;
+        _removeGps.CheckedChanged += (_, _) => SaveCurrentSettings();
         _removeGps.AutoSize = true;
-        AddSetting(settings, 5, string.Empty, _removeGps);
+        AddSetting(settings, 6, string.Empty, _removeGps);
 
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
-            WrapContents = false,
+            WrapContents = true,
         };
         _processCurrent.Text = "處理目前照片";
         _processCurrent.AutoSize = true;
@@ -187,12 +275,31 @@ public sealed class MainForm : Form
         _cancel.AutoSize = true;
         _cancel.Enabled = false;
         _cancel.Click += (_, _) => _processingCancellation?.Cancel();
+        _retryFailed.Text = "重試失敗";
+        _retryFailed.AutoSize = true;
+        _retryFailed.Enabled = false;
+        _retryFailed.Click += async (_, _) =>
+        {
+            foreach (ListViewItem item in _list.Items)
+            {
+                var photo = (PhotoScanResult)item.Tag!;
+                item.Checked = photo.Status == PhotoStatus.Failed;
+            }
+            await ProcessAsync(onlyCurrent: false);
+        };
+        _exportReport.Text = "匯出報告";
+        _exportReport.AutoSize = true;
+        _exportReport.Enabled = false;
+        _exportReport.Click += (_, _) => ExportReport();
         actions.Controls.Add(_processCurrent);
         actions.Controls.Add(_processChecked);
         actions.Controls.Add(_cancel);
-        settings.Controls.Add(actions, 0, 6);
+        actions.Controls.Add(_retryFailed);
+        actions.Controls.Add(_exportReport);
+        settings.Controls.Add(actions, 0, 7);
         settings.SetColumnSpan(actions, 2);
 
+        _loadingSettings = false;
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
         _status.Text = "拖放照片或資料夾到視窗，或使用左上方按鈕加入。";
@@ -321,20 +428,31 @@ public sealed class MainForm : Form
         var photo = SelectedPhoto;
         if (photo is null || photo.Status == PhotoStatus.Missing)
         {
-            _preview.Image?.Dispose();
-            _preview.Image = null;
+            ClearPreview();
             return;
         }
 
         try
         {
             var colors = CurrentColors;
-            var bytes = await Task.Run(() => _processor.CreatePreview(photo, colors));
-            using var stream = new MemoryStream(bytes);
-            var image = Image.FromStream(stream);
-            var old = _preview.Image;
-            _preview.Image = image;
-            old?.Dispose();
+            var isNewPhoto = !string.Equals(_previewPath, photo.Path, StringComparison.OrdinalIgnoreCase);
+            var watermarkBytes = await Task.Run(() => _processor.CreatePreview(photo, colors));
+            var watermarkImage = ImageFromBytes(watermarkBytes);
+            Image? originalImage = _previewOriginalImage;
+            if (isNewPhoto || originalImage is null)
+            {
+                var originalBytes = await Task.Run(() => _processor.CreatePreview(photo, colors, showWatermark: false));
+                originalImage = ImageFromBytes(originalBytes);
+            }
+
+            var oldWatermark = _previewWatermarkImage;
+            var oldOriginal = isNewPhoto ? _previewOriginalImage : null;
+            _previewWatermarkImage = watermarkImage;
+            _previewOriginalImage = originalImage;
+            _previewPath = photo.Path;
+            _preview.SetImages(_previewWatermarkImage, _previewOriginalImage, resetView: isNewPhoto);
+            oldWatermark?.Dispose();
+            oldOriginal?.Dispose();
             _status.Text = $"{photo.FileName}：{photo.Message ?? photo.Status.ToString()}";
         }
         catch (Exception ex)
@@ -343,8 +461,97 @@ public sealed class MainForm : Form
         }
     }
 
-    private WatermarkColors CurrentColors =>
-        WatermarkColors.Presets[Math.Max(0, _colorPreset.SelectedIndex)].Colors;
+    private static Image ImageFromBytes(byte[] bytes)
+    {
+        using var stream = new MemoryStream(bytes);
+        using var image = Image.FromStream(stream);
+        return new Bitmap(image);
+    }
+
+    private void ClearPreview()
+    {
+        _preview.SetImages(null, null, resetView: true);
+        _previewWatermarkImage?.Dispose();
+        _previewOriginalImage?.Dispose();
+        _previewWatermarkImage = null;
+        _previewOriginalImage = null;
+        _previewPath = null;
+    }
+
+    private async Task ChooseColorAsync(bool isText)
+    {
+        var current = isText ? _colors.Text : _colors.Shadow;
+        using var dialog = new ColorDialog
+        {
+            Color = Color.FromArgb(current.Red, current.Green, current.Blue),
+            FullOpen = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        var selected = new RgbColor(dialog.Color.R, dialog.Color.G, dialog.Color.B);
+        _colors = isText ? _colors with { Text = selected } : _colors with { Shadow = selected };
+        _loadingSettings = true;
+        _colorPreset.SelectedIndex = WatermarkColors.Presets.Count;
+        _loadingSettings = false;
+        UpdateColorButtons();
+        SaveCurrentSettings();
+        await UpdatePreviewAsync();
+    }
+
+    private void UpdateColorButtons()
+    {
+        _textColorButton.Text = $"文字 {_colors.Text.ToHex()}";
+        _textColorButton.BackColor = Color.FromArgb(_colors.Text.Red, _colors.Text.Green, _colors.Text.Blue);
+        _textColorButton.ForeColor = _colors.Text.Red + _colors.Text.Green + _colors.Text.Blue > 420
+            ? Color.Black
+            : Color.White;
+        _shadowColorButton.Text = $"陰影 {_colors.Shadow.ToHex()}";
+        _shadowColorButton.BackColor = Color.FromArgb(_colors.Shadow.Red, _colors.Shadow.Green, _colors.Shadow.Blue);
+        _shadowColorButton.ForeColor = _colors.Shadow.Red + _colors.Shadow.Green + _colors.Shadow.Blue > 420
+            ? Color.Black
+            : Color.White;
+    }
+
+    private void SaveCurrentSettings()
+    {
+        if (_loadingSettings)
+        {
+            return;
+        }
+
+        try
+        {
+            var bounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            _settings = _settings with
+            {
+                TextColor = _colors.Text.ToHex(),
+                ShadowColor = _colors.Shadow.ToHex(),
+                ColorPresetIndex = Math.Max(0, _colorPreset.SelectedIndex),
+                OutputFormat = (OutputFormat)Math.Max(0, _outputFormat.SelectedIndex),
+                OutputLocationMode = (OutputLocationMode)Math.Max(0, _outputLocation.SelectedIndex),
+                CustomOutputFolder = _customOutputFolder,
+                Quality = (int)_quality.Value,
+                PreserveExif = _preserveExif.Checked,
+                RemoveGps = _removeGps.Checked,
+                IncludeSubfolders = _includeSubfolders.Checked,
+                WindowLeft = bounds.Left,
+                WindowTop = bounds.Top,
+                WindowWidth = bounds.Width,
+                WindowHeight = bounds.Height,
+                WindowMaximized = WindowState == FormWindowState.Maximized,
+            };
+            _settingsStore.Save(_settings);
+        }
+        catch
+        {
+            // Settings persistence must never block photo processing.
+        }
+    }
+
+    private WatermarkColors CurrentColors => _colors;
 
     private ProcessingOptions CurrentOptions =>
         new(
@@ -375,6 +582,7 @@ public sealed class MainForm : Form
             .Select(item => (Item: item, Photo: (PhotoScanResult)item.Tag!))
             .Where(entry => entry.Photo.CanProcess)
             .ToList();
+        var skipped = items.Count - photos.Count;
 
         if (photos.Count == 0)
         {
@@ -383,40 +591,64 @@ public sealed class MainForm : Form
         }
 
         _processingCancellation = new CancellationTokenSource();
+        var cancellationToken = _processingCancellation.Token;
         SetBusy(true, $"正在處理 {photos.Count} 張照片…");
         var success = 0;
         var failed = 0;
+        var cancelled = 0;
+        var completed = 0;
+        var report = new System.Collections.Concurrent.ConcurrentBag<ProcessingReportEntry>();
+        var gate = new WeightedSemaphore(BatchPlanner.MemoryBudgetBytes, BatchPlanner.MaxConcurrentPhotos);
 
         try
         {
             var options = CurrentOptions;
-            foreach (var (item, photo) in photos)
+            var tasks = photos.Select(async entry =>
             {
-                if (_processingCancellation.IsCancellationRequested)
+                var (item, photo) = entry;
+                try
                 {
-                    break;
-                }
+                    using var lease = await gate.AcquireAsync(
+                        BatchPlanner.EstimateMemoryBytes(photo.Width, photo.Height),
+                        cancellationToken);
+                    var result = await Task.Run(
+                        () => _processor.Process(photo, options, cancellationToken),
+                        CancellationToken.None);
+                    if (result.Success)
+                    {
+                        Interlocked.Increment(ref success);
+                        item.Checked = false;
+                        item.Tag = photo with { Status = PhotoStatus.Completed, Message = result.OutputPath };
+                        report.Add(new ProcessingReportEntry(photo.Path, photo.ExifTime, result.OutputPath, "Success", null));
+                    }
+                    else
+                    {
+                        Interlocked.Increment(ref failed);
+                        item.Tag = photo with { Status = PhotoStatus.Failed, Message = result.Message };
+                        report.Add(new ProcessingReportEntry(photo.Path, photo.ExifTime, result.OutputPath, "Failed", result.Message));
+                    }
 
-                var result = await Task.Run(
-                    () => _processor.Process(photo, options, _processingCancellation.Token));
-                item.SubItems[5].Text = result.Message;
-                if (result.Success)
+                    item.SubItems[5].Text = result.Message;
+                }
+                catch (OperationCanceledException)
                 {
-                    success++;
-                    item.Checked = false;
-                    item.Tag = photo with { Status = PhotoStatus.Completed, Message = result.OutputPath };
+                    Interlocked.Increment(ref cancelled);
+                    item.SubItems[5].Text = "已取消";
+                    report.Add(new ProcessingReportEntry(photo.Path, photo.ExifTime, null, "Cancelled", null));
                 }
-                else
+                finally
                 {
-                    failed++;
+                    var done = Interlocked.Increment(ref completed);
+                    _status.Text = $"處理中：{done}/{photos.Count}，成功 {success}，失敗 {failed}，取消 {cancelled}。";
                 }
-
-                _status.Text = $"處理中：成功 {success}，失敗 {failed}，共 {photos.Count}。";
-            }
-
-            _status.Text = _processingCancellation.IsCancellationRequested
-                ? $"已取消：成功 {success}，失敗 {failed}。"
-                : $"處理完成：成功 {success}，失敗 {failed}。";
+            });
+            await Task.WhenAll(tasks);
+            _lastReport = report.OrderBy(entry => entry.OriginalPath, StringComparer.OrdinalIgnoreCase).ToList();
+            _exportReport.Enabled = _lastReport.Count > 0;
+            _retryFailed.Enabled = failed > 0;
+            _status.Text = cancellationToken.IsCancellationRequested
+                ? $"已取消：成功 {success}，失敗 {failed}，取消 {cancelled}，跳過 {skipped}。"
+                : $"處理完成：成功 {success}，失敗 {failed}，跳過 {skipped}。";
         }
         finally
         {
@@ -424,6 +656,27 @@ public sealed class MainForm : Form
             _processingCancellation = null;
             SetBusy(false);
         }
+    }
+
+    private void ExportReport()
+    {
+        if (_lastReport.Count == 0)
+        {
+            return;
+        }
+
+        using var dialog = new SaveFileDialog
+        {
+            Filter = "CSV 檔案 (*.csv)|*.csv",
+            FileName = $"PhotoDateMark-report-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        File.WriteAllText(dialog.FileName, ProcessingReport.ToCsv(_lastReport), new System.Text.UTF8Encoding(true));
+        _status.Text = $"報告已匯出：{dialog.FileName}";
     }
 
     private void RemoveSelected()
@@ -437,8 +690,7 @@ public sealed class MainForm : Form
     private void ClearList()
     {
         _list.Items.Clear();
-        _preview.Image?.Dispose();
-        _preview.Image = null;
+        ClearPreview();
         _status.Text = "清單已清除。";
     }
 

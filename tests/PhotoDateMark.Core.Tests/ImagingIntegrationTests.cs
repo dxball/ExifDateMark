@@ -57,6 +57,49 @@ public sealed class ImagingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Preview_UsesSelectedTextColor()
+    {
+        var sourcePath = CreateJpegWithExif("color.jpg");
+        var scan = new PhotoScanner().Scan(sourcePath);
+        var redColors = WatermarkColors.Presets[4].Colors;
+
+        var preview = new MagickImageProcessor().CreatePreview(scan, redColors, 800, 600);
+
+        using var image = new MagickImage(preview);
+        using var pixels = image.GetPixels();
+        var foundRedPixel = false;
+        ushort maxRed = 0;
+        ushort minGreenAtMaxRed = ushort.MaxValue;
+        ushort minBlueAtMaxRed = ushort.MaxValue;
+        for (var y = 500; y < 600 && !foundRedPixel; y++)
+        {
+            for (var x = 400; x < 800; x++)
+            {
+                var pixel = pixels.GetPixel(x, y);
+                var red = pixel.GetChannel(0);
+                var green = pixel.GetChannel(1);
+                var blue = pixel.GetChannel(2);
+                if (red > maxRed)
+                {
+                    maxRed = red;
+                    minGreenAtMaxRed = green;
+                    minBlueAtMaxRed = blue;
+                }
+
+                if (red > 50000 && red > green + 20000 && red > blue + 20000)
+                {
+                    foundRedPixel = true;
+                    break;
+                }
+            }
+        }
+
+        Assert.True(
+            foundRedPixel,
+            $"Preview watermark did not contain red text. Max red pixel: R={maxRed}, G={minGreenAtMaxRed}, B={minBlueAtMaxRed}.");
+    }
+
+    [Fact]
     public void Scan_MarksPhotoWithoutExifTime()
     {
         var path = Path.Combine(_testRoot, "no-exif.png");

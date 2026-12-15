@@ -126,16 +126,16 @@ public sealed class MagickImageProcessor
         var marginY = image.Height * _style.VerticalMarginRatio;
         var x = image.Width - marginX;
         var y = image.Height - marginY;
-        var outlineWidth = Math.Max(1d, fontSize * 0.08);
-        var shadowOffset = fontSize * 0.04;
-        var shadowBlur = Math.Max(0.5d, fontSize * 0.03);
+        var outlineWidth = Math.Max(0.75d, fontSize * 0.045);
+        var shadowOffset = fontSize * 0.03;
+        var shadowBlur = Math.Max(0.5d, fontSize * 0.02);
 
         using var shadow = new MagickImage(MagickColors.Transparent, image.Width, image.Height);
         CreateTextDrawable(fontSize, colors.Shadow, colors.Shadow, outlineWidth)
             .Text(x + shadowOffset, y + shadowOffset, text)
             .Draw(shadow);
         shadow.Blur(0, shadowBlur);
-        shadow.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 0.55);
+        shadow.Evaluate(Channels.Alpha, EvaluateOperator.Multiply, 0.35);
         image.Composite(shadow, CompositeOperator.Over);
 
         using var overlay = new MagickImage(MagickColors.Transparent, image.Width, image.Height);
@@ -164,7 +164,12 @@ public sealed class MagickImageProcessor
     }
 
     private static MagickColor ToMagickColor(RgbColor color) =>
-        new(color.Red, color.Green, color.Blue);
+        // Magick.NET Q16 uses 16-bit channel values (0-65535), while RgbColor is 8-bit.
+        new(
+            (ushort)(color.Red * 257),
+            (ushort)(color.Green * 257),
+            (ushort)(color.Blue * 257),
+            ushort.MaxValue);
 
     private static void ConfigureMetadata(MagickImage image, ProcessingOptions options)
     {

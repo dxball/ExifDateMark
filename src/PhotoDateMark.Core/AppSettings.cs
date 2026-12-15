@@ -17,6 +17,7 @@ public sealed record AppSettings
     public bool PreserveExif { get; init; } = true;
     public bool RemoveGps { get; init; } = true;
     public bool IncludeSubfolders { get; init; }
+    public string Language { get; init; } = "FollowWindows";
     public bool IncludeShadow { get; init; } = true;
     public double OutlineWidthPercent { get; init; } = 4.5;
     public bool SetOutputFileTimeToExifTime { get; init; }
@@ -26,6 +27,7 @@ public sealed record AppSettings
     public int WindowHeight { get; init; } = 800;
     public bool WindowMaximized { get; init; }
     public double SplitterRatio { get; init; } = 0.58;
+    public int[] ListColumnWidths { get; init; } = [];
 
     public static AppSettings Default { get; } = new();
 
@@ -43,7 +45,9 @@ public sealed record AppSettings
             Quality = Math.Clamp(Quality, 70, 100),
             WindowWidth = Math.Max(1100, WindowWidth),
             WindowHeight = Math.Max(700, WindowHeight),
+            Language = Language switch { "TraditionalChinese" => "zh-TW", "English" => "en-US", "zh-TW" or "en-US" or "ja-JP" => Language, _ => "FollowWindows" },
             OutlineWidthPercent = double.IsFinite(OutlineWidthPercent) ? Math.Clamp(OutlineWidthPercent, 0, 12) : 4.5,
+            ListColumnWidths = (ListColumnWidths ?? []).Select(width => Math.Clamp(width, 40, 600)).ToArray(),
             SplitterRatio = double.IsFinite(SplitterRatio) ? Math.Clamp(SplitterRatio, 0.3, 0.75) : 0.58,
         };
     }

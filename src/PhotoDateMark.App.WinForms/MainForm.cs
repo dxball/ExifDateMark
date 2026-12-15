@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using PhotoDateMark.Core;
 using PhotoDateMark.Imaging.Magick;
 
@@ -8,6 +10,12 @@ public sealed class MainForm : Form
     private readonly PhotoScanner _scanner = new();
     private readonly MagickImageProcessor _processor = new();
     private readonly ListView _list = new();
+    private readonly List<ListViewItem> _items = [];
+    private readonly ComboBox _filter = new();
+    private readonly ComboBox _language = new();
+    private readonly Label _counts = new();
+    private int _sortColumn = -1;
+    private bool _sortAscending = true;
     private readonly PreviewControl _preview = new();
     private readonly Label _zoomLabel = new();
     private readonly SplitContainer _mainSplit = new();
@@ -32,6 +40,9 @@ public sealed class MainForm : Form
     private readonly Button _cancel = new();
     private readonly Button _exportReport = new();
     private readonly Button _retryFailed = new();
+    private readonly Button _openOutputFolder = new();
+    private readonly CheckBox _setOutputFileTime = new();
+    private string? _lastOutputFolder;
     private List<ProcessingReportEntry> _lastReport = [];
     private readonly Button _textColorButton = new();
     private readonly Button _shadowColorButton = new();
@@ -128,9 +139,10 @@ public sealed class MainForm : Form
         var left = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            RowCount = 2,
+            RowCount = 3,
             ColumnCount = 1,
         };
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         left.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _mainSplit.Panel1.Controls.Add(left);
@@ -152,6 +164,21 @@ public sealed class MainForm : Form
         toolbar.Controls.Add(_includeSubfolders);
         left.Controls.Add(toolbar, 0, 0);
 
+        var listTools = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        _filter.DropDownStyle = ComboBoxStyle.DropDownList;
+        _filter.Items.AddRange(["全部", "可處理", "已完成", "已跳過", "失敗"]);
+        _filter.SelectedIndex = 0;
+        _filter.Width = 110;
+        _filter.SelectedIndexChanged += (_, _) => RefreshList();
+        listTools.Controls.Add(_filter);
+        listTools.Controls.Add(CreateButton("全選可處理", (_, _) => SetChecked(item => ((PhotoScanResult)item.Tag!).CanProcess)));
+        listTools.Controls.Add(CreateButton("全部取消", (_, _) => SetChecked(_ => false)));
+        listTools.Controls.Add(CreateButton("反選", (_, _) => SetChecked(item => !item.Checked && ((PhotoScanResult)item.Tag!).CanProcess)));
+        _counts.AutoSize = true;
+        _counts.Margin = new Padding(12, 8, 0, 0);
+        listTools.Controls.Add(_counts);
+        left.Controls.Add(listTools, 0, 1);
+
         _list.Dock = DockStyle.Fill;
         _list.View = View.Details;
         _list.CheckBoxes = true;
@@ -163,8 +190,24 @@ public sealed class MainForm : Form
         _list.Columns.Add("EXIF 時間", 145);
         _list.Columns.Add("來源", 120);
         _list.Columns.Add("狀態", 150);
+        for (var i = 0; i < Math.Min(_list.Columns.Count, _settings.ListColumnWidths.Length); i++)
+        {
+            _list.Columns[i].Width = _settings.ListColumnWidths[i];
+        }
+        _list.ColumnWidthChanged += (_, _) => SaveCurrentSettings();
         _list.SelectedIndexChanged += async (_, _) => await UpdatePreviewAsync();
-        left.Controls.Add(_list, 0, 1);
+        _list.ItemChecked += (_, _) => UpdateCounts();
+        _list.ColumnClick += (_, e) => SortByColumn(e.Column);
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Delete)
+            {
+                RemoveSelected();
+                e.Handled = true;
+            }
+        };
+        _list.ContextMenuStrip = CreateListContextMenu();
+        left.Controls.Add(_list, 0, 2);
 
         var right = new TableLayoutPanel
         {
@@ -193,6 +236,24 @@ public sealed class MainForm : Form
         previewToolbar.Controls.Add(watermarkButton);
         previewToolbar.Controls.Add(originalButton);
         previewToolbar.Controls.Add(_zoomLabel);
+        var languageLabel = new Label { Text = "語言", AutoSize = true, Margin = new Padding(16, 8, 0, 0) };
+        _language.DropDownStyle = ComboBoxStyle.DropDownList;
+        _language.Items.AddRange(["跟隨 Windows", "繁體中文（台灣） [zh-TW]", "English [en-US]", "日本語 [ja-JP]"]);
+        _language.SelectedIndex = _settings.Language switch
+        {
+            "zh-TW" or "TraditionalChinese" => 1,
+            "en-US" or "English" => 2,
+            "ja-JP" => 3,
+            _ => 0,
+        };
+        _language.Width = 150;
+        _language.SelectedIndexChanged += (_, _) =>
+        {
+            SaveCurrentSettings();
+            ApplyLanguage();
+        };
+        previewToolbar.Controls.Add(languageLabel);
+        previewToolbar.Controls.Add(_language);
         right.Controls.Add(previewToolbar, 0, 0);
 
         _preview.Dock = DockStyle.Fill;
@@ -202,11 +263,11 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 8,
+            RowCount = 9,
             AutoScroll = true,
             Padding = new Padding(0, 10, 0, 0),
         };
-        for (var row = 0; row < 7; row++)
+        for (var row = 0; row < 8; row++)
         {
             settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         }
@@ -313,6 +374,12 @@ public sealed class MainForm : Form
         _removeGps.AutoSize = true;
         AddSetting(settings, 6, string.Empty, _removeGps);
 
+        _setOutputFileTime.Text = "輸出檔案時間設為拍攝時間";
+        _setOutputFileTime.Checked = _settings.SetOutputFileTimeToExifTime;
+        _setOutputFileTime.AutoSize = true;
+        _setOutputFileTime.CheckedChanged += (_, _) => SaveCurrentSettings();
+        AddSetting(settings, 7, string.Empty, _setOutputFileTime);
+
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -333,7 +400,7 @@ public sealed class MainForm : Form
         _retryFailed.Enabled = false;
         _retryFailed.Click += async (_, _) =>
         {
-            foreach (ListViewItem item in _list.Items)
+            foreach (var item in _items)
             {
                 var photo = (PhotoScanResult)item.Tag!;
                 item.Checked = photo.Status == PhotoStatus.Failed;
@@ -348,7 +415,18 @@ public sealed class MainForm : Form
         actions.Controls.Add(_processChecked);
         actions.Controls.Add(_retryFailed);
         actions.Controls.Add(_exportReport);
-        settings.Controls.Add(actions, 0, 7);
+        _openOutputFolder.Text = "開啟輸出資料夾";
+        _openOutputFolder.AutoSize = true;
+        _openOutputFolder.Enabled = false;
+        _openOutputFolder.Click += (_, _) =>
+        {
+            if (_lastOutputFolder is not null && Directory.Exists(_lastOutputFolder))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + _lastOutputFolder + "\"") { UseShellExecute = true });
+            }
+        };
+        actions.Controls.Add(_openOutputFolder);
+        settings.Controls.Add(actions, 0, 8);
         settings.SetColumnSpan(actions, 2);
 
         var progressPanel = new Panel
@@ -374,6 +452,7 @@ public sealed class MainForm : Form
         progressPanel.Controls.Add(_cancel);
         root.Controls.Add(progressPanel, 0, 1);
 
+        ApplyLanguage();
         _loadingSettings = false;
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
@@ -406,18 +485,23 @@ public sealed class MainForm : Form
         {
             Multiselect = true,
             Filter = "照片|*.jpg;*.jpeg;*.png;*.webp;*.tif;*.tiff;*.bmp;*.heic;*.heif|所有檔案|*.*",
+            InitialDirectory = Directory.Exists(_settings.LastImportFolder) ? _settings.LastImportFolder : string.Empty,
         };
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
+            _settings = _settings with { LastImportFolder = Path.GetDirectoryName(dialog.FileNames.FirstOrDefault()) };
+            SaveCurrentSettings();
             await AddPathsAsync(dialog.FileNames);
         }
     }
 
     private async Task AddFolderAsync()
     {
-        using var dialog = new FolderBrowserDialog { Description = "選擇照片資料夾" };
+        using var dialog = new FolderBrowserDialog { Description = "選擇照片資料夾", SelectedPath = Directory.Exists(_settings.LastImportFolder) ? _settings.LastImportFolder : string.Empty };
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
+            _settings = _settings with { LastImportFolder = dialog.SelectedPath };
+            SaveCurrentSettings();
             await AddPathsAsync([dialog.SelectedPath]);
         }
     }
@@ -425,7 +509,7 @@ public sealed class MainForm : Form
     private async Task AddPathsAsync(IEnumerable<string> paths)
     {
         var files = ExpandPaths(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var existing = _list.Items.Cast<ListViewItem>()
+        var existing = _items
             .Select(item => ((PhotoScanResult)item.Tag!).Path)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         files = files.Where(file => !existing.Contains(Path.GetFullPath(file))).ToList();
@@ -457,9 +541,10 @@ public sealed class MainForm : Form
                 item.SubItems.Add(result.ExifTime?.ToString("yyyy/MM/dd HH:mm:ss") ?? "-");
                 item.SubItems.Add(result.TimeSource.ToString());
                 item.SubItems.Add(result.Message ?? result.Status.ToString());
-                _list.Items.Add(item);
+                _items.Add(item);
             }
 
+            RefreshList();
             if (_list.SelectedItems.Count == 0 && _list.Items.Count > 0)
             {
                 _list.Items[0].Selected = true;
@@ -493,7 +578,7 @@ public sealed class MainForm : Form
                     : SearchOption.TopDirectoryOnly;
                 foreach (var file in Directory.EnumerateFiles(path, "*", option)
                              .Where(file => extensions.Contains(Path.GetExtension(file)))
-                             .OrderBy(file => file, StringComparer.OrdinalIgnoreCase))
+                             .OrderBy(file => file, NaturalStringComparer.Instance))
                 {
                     yield return file;
                 }
@@ -584,12 +669,12 @@ public sealed class MainForm : Form
 
     private void UpdateColorButtons()
     {
-        _textColorButton.Text = $"文字 {_colors.Text.ToHex()}";
+        _textColorButton.Text = $"{(CurrentLanguageCode switch { UiText.TraditionalChineseTaiwan => "文字", UiText.JapaneseJapan => "文字", _ => "Text" })} {_colors.Text.ToHex()}";
         _textColorButton.BackColor = Color.FromArgb(_colors.Text.Red, _colors.Text.Green, _colors.Text.Blue);
         _textColorButton.ForeColor = _colors.Text.Red + _colors.Text.Green + _colors.Text.Blue > 420
             ? Color.Black
             : Color.White;
-        _shadowColorButton.Text = $"陰影 {_colors.Shadow.ToHex()}";
+        _shadowColorButton.Text = $"{(CurrentLanguageCode switch { UiText.TraditionalChineseTaiwan => "陰影", UiText.JapaneseJapan => "影", _ => "Shadow" })} {_colors.Shadow.ToHex()}";
         _shadowColorButton.BackColor = Color.FromArgb(_colors.Shadow.Red, _colors.Shadow.Green, _colors.Shadow.Blue);
         _shadowColorButton.ForeColor = _colors.Shadow.Red + _colors.Shadow.Green + _colors.Shadow.Blue > 420
             ? Color.Black
@@ -635,8 +720,11 @@ public sealed class MainForm : Form
                 PreserveExif = _preserveExif.Checked,
                 RemoveGps = _removeGps.Checked,
                 IncludeSubfolders = _includeSubfolders.Checked,
+                Language = _language.SelectedIndex switch { 1 => UiText.TraditionalChineseTaiwan, 2 => UiText.EnglishUnitedStates, 3 => UiText.JapaneseJapan, _ => "FollowWindows" },
                 IncludeShadow = _includeShadow.Checked,
                 OutlineWidthPercent = (double)_outlineWidth.Value,
+                SetOutputFileTimeToExifTime = _setOutputFileTime.Checked,
+                ListColumnWidths = _list.Columns.Cast<ColumnHeader>().Select(column => column.Width).ToArray(),
                 WindowLeft = bounds.Left,
                 WindowTop = bounds.Top,
                 WindowWidth = bounds.Width,
@@ -676,13 +764,98 @@ public sealed class MainForm : Form
             _preserveExif.Checked,
             _removeGps.Checked,
             IncludeShadow: _includeShadow.Checked,
-            OutlineWidthPercent: (double)_outlineWidth.Value);
+            OutlineWidthPercent: (double)_outlineWidth.Value,
+            SetOutputFileTimeToExifTime: _setOutputFileTime.Checked);
+
+    private string? Preflight(IReadOnlyList<PhotoScanResult> photos, ProcessingOptions options)
+    {
+        var missing = photos.Where(photo => !File.Exists(photo.Path)).ToList();
+        if (missing.Count > 0)
+        {
+            return $"有 {missing.Count} 張原始照片已不存在，請重新掃描或移除後再處理。";
+        }
+
+        var outputFolders = photos
+            .Select(photo => options.OutputLocationMode switch
+            {
+                OutputLocationMode.CustomFolder => options.CustomOutputFolder,
+                OutputLocationMode.TimestampedSubfolder => Path.Combine(Path.GetDirectoryName(photo.Path)!, "timestamped"),
+                _ => Path.GetDirectoryName(photo.Path),
+            })
+            .Where(folder => !string.IsNullOrWhiteSpace(folder))
+            .Select(folder => folder!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (outputFolders.Count == 0)
+        {
+            return "尚未選擇輸出資料夾。";
+        }
+
+        foreach (var folder in outputFolders)
+        {
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var probe = Path.Combine(folder, $".photodatemark-write-test-{Guid.NewGuid():N}.tmp");
+                File.WriteAllText(probe, string.Empty);
+                File.Delete(probe);
+            }
+            catch (Exception ex)
+            {
+                return $"輸出資料夾無法寫入：{folder}（{ex.Message}）";
+            }
+        }
+
+        var estimatedBytes = photos.Sum(photo => new FileInfo(photo.Path).Length);
+        foreach (var group in photos.GroupBy(photo => Path.GetPathRoot(photo.Path), StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var drive = new DriveInfo(group.Key!);
+                if (drive.IsReady && drive.AvailableFreeSpace < estimatedBytes)
+                {
+                    return $"磁碟空間可能不足：預估需要約 {estimatedBytes / 1024 / 1024} MB，{group.Key} 剩餘約 {drive.AvailableFreeSpace / 1024 / 1024} MB。";
+                }
+            }
+            catch
+            {
+                // Network and removable paths may not expose DriveInfo; write probe already passed.
+            }
+        }
+
+        return null;
+    }
+
+    private static void WriteProcessingLog(IReadOnlyList<ProcessingReportEntry> report)
+    {
+        try
+        {
+            var logFolder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "PhotoDateMark",
+                "logs");
+            Directory.CreateDirectory(logFolder);
+            var logPath = Path.Combine(logFolder, $"{DateTime.Now:yyyy-MM-dd}.log");
+            var lines = report.Select(entry =>
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}\t{entry.Result}\t{entry.OriginalPath}\t{entry.OutputPath ?? string.Empty}\t{entry.Error ?? string.Empty}");
+            File.AppendAllLines(logPath, lines);
+            foreach (var oldLog in Directory.EnumerateFiles(logFolder, "*.log")
+                         .Where(path => File.GetLastWriteTime(path) < DateTime.Now.AddDays(-30)))
+            {
+                File.Delete(oldLog);
+            }
+        }
+        catch
+        {
+            // Logging must never block photo processing.
+        }
+    }
 
     private async Task ProcessAsync(bool onlyCurrent)
     {
         var items = onlyCurrent
             ? _list.SelectedItems.Cast<ListViewItem>().Take(1).ToList()
-            : _list.CheckedItems.Cast<ListViewItem>().ToList();
+            : _items.Where(item => item.Checked).ToList();
         var photos = items
             .Select(item => (Item: item, Photo: (PhotoScanResult)item.Tag!))
             .Where(entry => entry.Photo.CanProcess)
@@ -692,6 +865,14 @@ public sealed class MainForm : Form
         if (photos.Count == 0)
         {
             MessageBox.Show(this, "沒有可處理的照片。", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var preflightError = Preflight(photos.Select(entry => entry.Photo).ToList(), CurrentOptions);
+        if (preflightError is not null)
+        {
+            MessageBox.Show(this, preflightError, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _status.Text = preflightError;
             return;
         }
 
@@ -753,6 +934,14 @@ public sealed class MainForm : Form
             _lastReport = report.OrderBy(entry => entry.OriginalPath, StringComparer.OrdinalIgnoreCase).ToList();
             _exportReport.Enabled = _lastReport.Count > 0;
             _retryFailed.Enabled = failed > 0;
+            _lastOutputFolder = _lastReport
+                .Select(entry => entry.OutputPath)
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => Path.GetDirectoryName(path!))
+                .FirstOrDefault();
+            _openOutputFolder.Enabled = _lastOutputFolder is not null;
+            WriteProcessingLog(_lastReport);
+            UpdateCounts();
             _status.Text = cancellationToken.IsCancellationRequested
                 ? $"已取消：成功 {success}，失敗 {failed}，取消 {cancelled}，跳過 {skipped}。"
                 : $"處理完成：成功 {success}，失敗 {failed}，跳過 {skipped}。";
@@ -782,21 +971,220 @@ public sealed class MainForm : Form
             return;
         }
 
-        File.WriteAllText(dialog.FileName, ProcessingReport.ToCsv(_lastReport), new System.Text.UTF8Encoding(true));
+        File.WriteAllText(dialog.FileName, ProcessingReport.ToCsv(_lastReport, CurrentLanguageCode), new System.Text.UTF8Encoding(true));
         _status.Text = $"報告已匯出：{dialog.FileName}";
+    }
+
+    private string CurrentLanguageCode => _language.SelectedIndex switch
+    {
+        1 => UiText.TraditionalChineseTaiwan,
+        2 => UiText.EnglishUnitedStates,
+        3 => UiText.JapaneseJapan,
+        _ => UiText.NormalizeLanguageCode(CultureInfo.CurrentUICulture.Name),
+    };
+
+
+    private void ApplyLanguage()
+    {
+        var languageCode = CurrentLanguageCode;
+        Text = languageCode switch
+        {
+            UiText.TraditionalChineseTaiwan => "PhotoDateMark－照片日期時間浮水印",
+            UiText.JapaneseJapan => "PhotoDateMark – 写真日時透かし",
+            _ => "PhotoDateMark – Photo Date & Time Watermark",
+        };
+        ApplyLanguageToControls(Controls, languageCode);
+        foreach (ColumnHeader column in _list.Columns)
+        {
+            column.Text = UiText.Translate(column.Text, languageCode);
+        }
+        if (_list.ContextMenuStrip is not null)
+        {
+            foreach (ToolStripItem item in _list.ContextMenuStrip.Items)
+            {
+                item.Text = UiText.Translate(item.Text ?? string.Empty, languageCode);
+            }
+        }
+        UpdateCounts();
+        UpdateColorButtons();
+    }
+
+    private void ApplyLanguageToControls(Control.ControlCollection controls, string languageCode)
+    {
+        foreach (Control control in controls)
+        {
+            if (control is ComboBox combo && combo != _language)
+            {
+                var selected = combo.SelectedIndex;
+                for (var i = 0; i < combo.Items.Count; i++)
+                {
+                    combo.Items[i] = UiText.Translate(combo.Items[i]?.ToString() ?? string.Empty, languageCode);
+                }
+                combo.SelectedIndex = selected;
+            }
+            else if (control is not ListView and not PreviewControl)
+            {
+                control.Text = UiText.Translate(control.Text, languageCode);
+            }
+            ApplyLanguageToControls(control.Controls, languageCode);
+        }
+    }
+
+    private void SetChecked(Func<ListViewItem, bool> predicate)
+    {
+        foreach (var item in _items)
+        {
+            item.Checked = predicate(item);
+        }
+        RefreshList();
+    }
+
+    private void RefreshList()
+    {
+        var selectedPath = SelectedPhoto?.Path;
+        _list.BeginUpdate();
+        try
+        {
+            _list.Items.Clear();
+            foreach (var item in _items.Where(MatchesFilter))
+            {
+                _list.Items.Add(item);
+                item.Selected = string.Equals(
+                    ((PhotoScanResult)item.Tag!).Path,
+                    selectedPath,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        finally
+        {
+            _list.EndUpdate();
+        }
+        UpdateCounts();
+    }
+
+    private bool MatchesFilter(ListViewItem item)
+    {
+        var photo = (PhotoScanResult)item.Tag!;
+        return _filter.SelectedIndex switch
+        {
+            1 => photo.CanProcess,
+            2 => photo.Status == PhotoStatus.Completed,
+            3 => photo.Status is PhotoStatus.NoExifTime or PhotoStatus.Unsupported or PhotoStatus.Missing,
+            4 => photo.Status == PhotoStatus.Failed,
+            _ => true,
+        };
+    }
+
+    private void UpdateCounts()
+    {
+        var total = _items.Count;
+        var checkedCount = _items.Count(item => item.Checked);
+        var processable = _items.Count(item => ((PhotoScanResult)item.Tag!).CanProcess);
+        var problems = _items.Count(item => !((PhotoScanResult)item.Tag!).CanProcess);
+        _counts.Text = CurrentLanguageCode switch { UiText.TraditionalChineseTaiwan => $"共 {total}，勾選 {checkedCount}，可處理 {processable}，問題 {problems}", UiText.JapaneseJapan => $"合計 {total}、チェック {checkedCount}、処理可能 {processable}、問題 {problems}", _ => $"Total {total}, checked {checkedCount}, processable {processable}, problems {problems}" };
+    }
+
+    private void SortByColumn(int column)
+    {
+        if (_sortColumn == column)
+        {
+            _sortAscending = !_sortAscending;
+        }
+        else
+        {
+            _sortColumn = column;
+            _sortAscending = true;
+        }
+
+        _items.Sort((left, right) =>
+        {
+            var a = (PhotoScanResult)left.Tag!;
+            var b = (PhotoScanResult)right.Tag!;
+            var result = column switch
+            {
+                0 => NaturalStringComparer.Instance.Compare(a.Path, b.Path),
+                1 => string.Compare(a.Format.ToString(), b.Format.ToString(), StringComparison.OrdinalIgnoreCase),
+                2 => ((long)a.Width * a.Height).CompareTo((long)b.Width * b.Height),
+                3 => Nullable.Compare(a.ExifTime, b.ExifTime),
+                4 => string.Compare(a.TimeSource.ToString(), b.TimeSource.ToString(), StringComparison.OrdinalIgnoreCase),
+                _ => string.Compare(a.Status.ToString(), b.Status.ToString(), StringComparison.OrdinalIgnoreCase),
+            };
+            return _sortAscending ? result : -result;
+        });
+        RefreshList();
+    }
+
+    private ContextMenuStrip CreateListContextMenu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("開啟原圖所在資料夾", null, (_, _) => OpenInExplorer(SelectedPhoto?.Path));
+        menu.Items.Add("複製完整路徑", null, (_, _) =>
+        {
+            if (SelectedPhoto is not null)
+            {
+                Clipboard.SetText(SelectedPhoto.Path);
+            }
+        });
+        menu.Items.Add("重新掃描 EXIF", null, async (_, _) => await RescanSelectedAsync());
+        menu.Items.Add("開啟輸出檔案位置", null, (_, _) =>
+        {
+            var photo = SelectedPhoto;
+            if (photo?.Status == PhotoStatus.Completed && photo.Message is not null)
+            {
+                OpenInExplorer(photo.Message);
+            }
+        });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("從清單移除", null, (_, _) => RemoveSelected());
+        return menu;
+    }
+
+    private async Task RescanSelectedAsync()
+    {
+        var item = _list.SelectedItems.Cast<ListViewItem>().FirstOrDefault();
+        if (item is null)
+        {
+            return;
+        }
+
+        var old = (PhotoScanResult)item.Tag!;
+        var scanned = await Task.Run(() => _scanner.Scan(old.Path));
+        item.Tag = scanned;
+        item.Text = scanned.FileName;
+        item.Checked = scanned.CanProcess;
+        item.SubItems[1].Text = scanned.Format.ToString();
+        item.SubItems[2].Text = scanned.Width > 0 ? $"{scanned.Width}×{scanned.Height}" : "-";
+        item.SubItems[3].Text = scanned.ExifTime?.ToString("yyyy/MM/dd HH:mm:ss") ?? "-";
+        item.SubItems[4].Text = scanned.TimeSource.ToString();
+        item.SubItems[5].Text = scanned.Message ?? scanned.Status.ToString();
+        RefreshList();
+        await UpdatePreviewAsync();
+    }
+
+    private static void OpenInExplorer(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        var argument = File.Exists(path) ? "/select,\"" + path + "\"" : "\"" + Path.GetDirectoryName(path) + "\"";
+        Process.Start(new ProcessStartInfo("explorer.exe", argument) { UseShellExecute = true });
     }
 
     private void RemoveSelected()
     {
         foreach (var item in _list.SelectedItems.Cast<ListViewItem>().ToList())
         {
-            _list.Items.Remove(item);
+            _items.Remove(item);
         }
+        RefreshList();
     }
 
     private void ClearList()
     {
-        _list.Items.Clear();
+        _items.Clear();
+        RefreshList();
         ClearPreview();
         _status.Text = "清單已清除。";
     }

@@ -1,0 +1,13 @@
+drawables
+Dxball
+EXIF
+HEIC
+HEIF
+Magick
+PhotoDateMark
+Pjpeg
+Segoe
+timestamped
+WebP
+WinForms
+xUnit

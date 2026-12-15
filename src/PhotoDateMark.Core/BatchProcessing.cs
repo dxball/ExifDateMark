@@ -144,10 +144,10 @@ public sealed record ProcessingReportEntry(
 
 public static class ProcessingReport
 {
-    public static string ToCsv(IEnumerable<ProcessingReportEntry> entries)
+    public static string ToCsv(IEnumerable<ProcessingReportEntry> entries, string languageCode = "en-US")
     {
         var builder = new StringBuilder();
-        builder.AppendLine("OriginalPath,ExifTime,OutputPath,Result,Error");
+        builder.AppendLine(languageCode switch { "zh-TW" => "原始路徑,EXIF 時間,輸出路徑,結果,錯誤", "ja-JP" => "元のパス,EXIF 日時,出力パス,結果,エラー", _ => "OriginalPath,ExifTime,OutputPath,Result,Error" });
         foreach (var entry in entries)
         {
             builder.AppendLine(string.Join(",", new[]
@@ -155,7 +155,7 @@ public static class ProcessingReport
                 Escape(entry.OriginalPath),
                 Escape(entry.ExifTime?.ToString("yyyy/MM/dd HH:mm:ss") ?? string.Empty),
                 Escape(entry.OutputPath ?? string.Empty),
-                Escape(entry.Result),
+                Escape(languageCode switch { "zh-TW" => entry.Result switch { "Success" => "成功", "Failed" => "失敗", "Cancelled" => "已取消", _ => entry.Result }, "ja-JP" => entry.Result switch { "Success" => "成功", "Failed" => "失敗", "Cancelled" => "キャンセル", _ => entry.Result }, _ => entry.Result }),
                 Escape(entry.Error ?? string.Empty),
             }));
         }

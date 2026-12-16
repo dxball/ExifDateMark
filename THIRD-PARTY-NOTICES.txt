@@ -1,0 +1,21 @@
+PhotoDateMark third-party notices
+==================================
+
+Magick.NET (https://github.com/dlemstra/Magick.NET)
+Licensed under the Apache License, Version 2.0.
+Copyright (c) Dirk Lemstra and contributors.
+
+ImageMagick (https://imagemagick.org)
+Licensed under the Apache License, Version 2.0.
+Copyright (c) ImageMagick Studio LLC.
+
+MetadataExtractor (https://github.com/drewnoakes/metadata-extractor-dotnet)
+Licensed under the Apache License, Version 2.0.
+Copyright (c) Drew Noakes and contributors.
+
+.NET Runtime and libraries (https://github.com/dotnet/runtime)
+Licensed under the MIT License.
+Copyright (c) .NET Foundation and contributors.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+MIT License: https://opensource.org/licenses/MIT

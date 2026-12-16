@@ -254,6 +254,11 @@ public sealed class MainForm : Form
         };
         previewToolbar.Controls.Add(languageLabel);
         previewToolbar.Controls.Add(_language);
+        previewToolbar.Controls.Add(CreateButton("關於", (_, _) =>
+        {
+            using var about = new AboutForm(CurrentLanguageCode);
+            about.ShowDialog(this);
+        }));
         right.Controls.Add(previewToolbar, 0, 0);
 
         _preview.Dock = DockStyle.Fill;
@@ -503,6 +508,22 @@ public sealed class MainForm : Form
             _settings = _settings with { LastImportFolder = dialog.SelectedPath };
             SaveCurrentSettings();
             await AddPathsAsync([dialog.SelectedPath]);
+        }
+    }
+
+    public void ReceiveExternalPaths(IReadOnlyList<string> paths)
+    {
+        if (WindowState == FormWindowState.Minimized)
+        {
+            WindowState = FormWindowState.Normal;
+        }
+
+        Show();
+        Activate();
+        BringToFront();
+        if (paths.Count > 0)
+        {
+            _ = AddPathsAsync(paths);
         }
     }
 

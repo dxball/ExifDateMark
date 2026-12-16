@@ -66,6 +66,14 @@ internal static class UiText
                 ["RemoveFromList"] = "從清單移除",
                 ["SetOutputFileTimeToCaptureTime"] = "輸出檔案時間設為拍攝時間",
                 ["OpenOutputFolder"] = "開啟輸出資料夾",
+                ["About"] = "關於",
+                ["Version"] = "版本",
+                ["OfflineExplanation"] = "PhotoDateMark 完全離線處理照片，不會連網或上傳照片。",
+                ["ThirdPartyLicenses"] = "第三方授權",
+                ["OpenSettingsFolder"] = "開啟設定資料夾",
+                ["OpenLogsFolder"] = "開啟記錄資料夾",
+                ["CopyDiagnostics"] = "複製診斷資訊",
+                ["Close"] = "關閉",
             },
             ["en-US"] = new Dictionary<string, string>
             {
@@ -124,6 +132,14 @@ internal static class UiText
                 ["RemoveFromList"] = "Remove from list",
                 ["SetOutputFileTimeToCaptureTime"] = "Set output file time to capture time",
                 ["OpenOutputFolder"] = "Open output folder",
+                ["About"] = "About",
+                ["Version"] = "Version",
+                ["OfflineExplanation"] = "PhotoDateMark processes photos fully offline. It does not connect to the internet or upload photos.",
+                ["ThirdPartyLicenses"] = "Third-party licenses",
+                ["OpenSettingsFolder"] = "Open settings folder",
+                ["OpenLogsFolder"] = "Open logs folder",
+                ["CopyDiagnostics"] = "Copy diagnostics",
+                ["Close"] = "Close",
             },
             ["ja-JP"] = new Dictionary<string, string>
             {
@@ -182,6 +198,14 @@ internal static class UiText
                 ["RemoveFromList"] = "リストから削除",
                 ["SetOutputFileTimeToCaptureTime"] = "出力ファイル日時を撮影日時に設定",
                 ["OpenOutputFolder"] = "出力フォルダーを開く",
+                ["About"] = "このアプリについて",
+                ["Version"] = "バージョン",
+                ["OfflineExplanation"] = "PhotoDateMark は写真を完全にオフラインで処理します。インターネット接続や写真のアップロードは行いません。",
+                ["ThirdPartyLicenses"] = "サードパーティライセンス",
+                ["OpenSettingsFolder"] = "設定フォルダーを開く",
+                ["OpenLogsFolder"] = "ログフォルダーを開く",
+                ["CopyDiagnostics"] = "診断情報をコピー",
+                ["Close"] = "閉じる",
             },
         };
 
@@ -206,6 +230,9 @@ internal static class UiText
             _ => EnglishUnitedStates,
         };
     }
+
+    public static string Get(string key, string languageCode) =>
+        Translations[NormalizeLanguageCode(languageCode)].TryGetValue(key, out var value) ? value : key;
 
     public static string Translate(string text, string languageCode)
     {

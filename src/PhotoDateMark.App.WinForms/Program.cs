@@ -44,6 +44,35 @@ internal static class Program
             return;
         }
 
-        Application.Run(new MainForm(args));
+        var aboutIndex = Array.FindIndex(
+            args,
+            arg => string.Equals(arg, "--screenshot-about", StringComparison.OrdinalIgnoreCase));
+        if (aboutIndex >= 0 && aboutIndex + 1 < args.Length)
+        {
+            using var about = new AboutForm(UiText.TraditionalChineseTaiwan);
+            about.Show();
+            Application.DoEvents();
+            Thread.Sleep(500);
+            Application.DoEvents();
+            using var bitmap = new Bitmap(about.Width, about.Height);
+            about.DrawToBitmap(bitmap, new Rectangle(Point.Empty, about.Size));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[aboutIndex + 1]))!);
+            bitmap.Save(args[aboutIndex + 1], System.Drawing.Imaging.ImageFormat.Png);
+            about.Close();
+            return;
+        }
+
+        if (!SingleInstance.TryAcquire(out var mutex))
+        {
+            SingleInstance.ForwardToExistingInstance(args);
+            return;
+        }
+
+        using var instanceMutex = mutex;
+        using var mainForm = new MainForm(args);
+        using var pipeCancellation = new CancellationTokenSource();
+        SingleInstance.StartPipeServer(mainForm, pipeCancellation.Token);
+        Application.Run(mainForm);
+        pipeCancellation.Cancel();
     }
 }

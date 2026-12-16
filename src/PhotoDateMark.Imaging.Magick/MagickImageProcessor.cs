@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml.Linq;
 using ImageMagick;
 using ImageMagick.Drawing;
 using PhotoDateMark.Core;
@@ -86,7 +87,20 @@ public sealed class MagickImageProcessor
             {
                 verification.Ping(tempPath);
             }
-            File.Move(tempPath, outputPath, overwrite: false);
+            for (var attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    File.Move(tempPath, outputPath, overwrite: false);
+                    break;
+                }
+                catch (IOException) when (File.Exists(outputPath) && attempt < 20)
+                {
+                    // Another same-named photo published first; plan the next
+                    // numbered name instead of failing or overwriting.
+                    outputPath = OutputPathPlanner.Plan(photo.Path, photo.Format, options);
+                }
+            }
             tempPath = null;
 
             if (options.SetOutputFileTimeToExifTime)
@@ -138,6 +152,11 @@ public sealed class MagickImageProcessor
         bool includeShadow,
         double outlineWidthPercent)
     {
+        if (image.ColorSpace == ColorSpace.Gray)
+        {
+            colors = new WatermarkColors(ToGrayscale(colors.Text), ToGrayscale(colors.Shadow));
+        }
+
         var text = exifTime.ToString(_style.DateTimeFormat, CultureInfo.InvariantCulture);
         var fontSize = Math.Max(12d, Math.Min(image.Width, image.Height) * _style.FontSizeRatioOfShortSide);
         var marginX = image.Width * _style.HorizontalMarginRatio;
@@ -215,6 +234,15 @@ public sealed class MagickImageProcessor
         return drawables;
     }
 
+    private static RgbColor ToGrayscale(RgbColor color)
+    {
+        var luminance = (byte)Math.Clamp(
+            (int)Math.Round(color.Red * 0.2126 + color.Green * 0.7152 + color.Blue * 0.0722),
+            0,
+            255);
+        return new RgbColor(luminance, luminance, luminance);
+    }
+
     private static MagickColor ToMagickColor(RgbColor color) =>
         // Magick.NET Q16 uses 16-bit channel values (0-65535), while RgbColor is 8-bit.
         new(
@@ -254,6 +282,7 @@ public sealed class MagickImageProcessor
                 }
             }
 
+            exif.RemoveThumbnail();
             exif.SetValue(ExifTag.Orientation, (ushort)1);
             exif.SetValue(ExifTag.PixelXDimension, new Number(image.Width));
             exif.SetValue(ExifTag.PixelYDimension, new Number(image.Height));
@@ -269,15 +298,47 @@ public sealed class MagickImageProcessor
             var xmp = image.GetXmpProfile();
             if (xmp is not null)
             {
-                // Prototype: remove XMP entirely when GPS removal is requested.
-                // The full version will remove only location fields and preserve the rest.
-                image.RemoveProfile("xmp");
+                try
+                {
+                    var document = xmp.ToXDocument() ?? throw new InvalidOperationException("Empty XMP profile.");
+                    RemoveXmpLocationFields(document);
+                    image.SetProfile(XmpProfile.FromXDocument(document));
+                }
+                catch
+                {
+                    // Unparseable XMP cannot be safely scrubbed; remove it rather
+                    // than risk leaking location data.
+                    image.RemoveProfile("xmp");
+                }
             }
         }
 
         if (iccProfile is not null)
         {
             image.SetProfile(iccProfile);
+        }
+    }
+
+    private static void RemoveXmpLocationFields(XDocument document)
+    {
+        static bool IsLocationName(string localName) =>
+            localName.Contains("GPS", StringComparison.OrdinalIgnoreCase)
+            || localName.Contains("Latitude", StringComparison.OrdinalIgnoreCase)
+            || localName.Contains("Longitude", StringComparison.OrdinalIgnoreCase)
+            || localName.Contains("Altitude", StringComparison.OrdinalIgnoreCase)
+            || localName.Equals("Location", StringComparison.OrdinalIgnoreCase)
+            || localName.Contains("LocationCreated", StringComparison.OrdinalIgnoreCase)
+            || localName.Contains("LocationShown", StringComparison.OrdinalIgnoreCase);
+
+        foreach (var element in document.Descendants().ToList())
+        {
+            element.Attributes()
+                .Where(attribute => IsLocationName(attribute.Name.LocalName))
+                .Remove();
+            if (IsLocationName(element.Name.LocalName))
+            {
+                element.Remove();
+            }
         }
     }
 

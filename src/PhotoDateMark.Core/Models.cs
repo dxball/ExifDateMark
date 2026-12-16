@@ -62,18 +62,22 @@ public sealed record RgbColor(byte Red, byte Green, byte Blue)
     }
 }
 
-public sealed record WatermarkColors(RgbColor Text, RgbColor Shadow)
+public sealed record WatermarkColors(RgbColor Text, RgbColor Shadow, RgbColor? Outline = null)
 {
+    // Outline defaults to the shadow color, matching behavior before outline
+    // color became independently editable.
+    public RgbColor OutlineColor => Outline ?? Shadow;
+
     public static WatermarkColors WhiteOnBlack { get; } =
-        new(new RgbColor(255, 255, 255), new RgbColor(0, 0, 0));
+        new(new RgbColor(255, 255, 255), new RgbColor(0, 0, 0), new RgbColor(0, 0, 0));
 
     public static IReadOnlyList<(string Name, WatermarkColors Colors)> Presets { get; } =
     [
         ("白字／黑影", WhiteOnBlack),
-        ("黑字／白影", new(new RgbColor(0, 0, 0), new RgbColor(255, 255, 255))),
-        ("黃字／黑影", new(new RgbColor(255, 235, 0), new RgbColor(0, 0, 0))),
-        ("橘字／黑影", new(new RgbColor(255, 140, 0), new RgbColor(0, 0, 0))),
-        ("紅字／白影", new(new RgbColor(230, 0, 0), new RgbColor(255, 255, 255))),
+        ("黑字／白影", new(new RgbColor(0, 0, 0), new RgbColor(255, 255, 255), new RgbColor(255, 255, 255))),
+        ("黃字／黑影", new(new RgbColor(255, 235, 0), new RgbColor(0, 0, 0), new RgbColor(0, 0, 0))),
+        ("橘字／黑影", new(new RgbColor(255, 140, 0), new RgbColor(0, 0, 0), new RgbColor(0, 0, 0))),
+        ("紅字／白影", new(new RgbColor(230, 0, 0), new RgbColor(255, 255, 255), new RgbColor(255, 255, 255))),
     ];
 }
 

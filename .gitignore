@@ -16,3 +16,5 @@ settings.json
 *.log
 test-photos/
 personal-photos/
+
+!.vscode/settings.json

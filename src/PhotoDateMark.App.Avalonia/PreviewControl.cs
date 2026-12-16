@@ -58,6 +58,15 @@ public sealed class PreviewControl : Control
         RaiseZoomChanged();
     }
 
+    public void ActualSize()
+    {
+        if (_viewport is null) return;
+        _viewport.SetScale(1.0);
+        _isFit = false;
+        InvalidateVisual();
+        RaiseZoomChanged();
+    }
+
     public void ViewWatermark()
     {
         if (_viewport is null) return;

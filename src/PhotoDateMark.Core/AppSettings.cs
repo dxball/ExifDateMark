@@ -8,6 +8,9 @@ public sealed record AppSettings
     public int Version { get; init; } = 1;
     public string TextColor { get; init; } = "#FFFFFF";
     public string ShadowColor { get; init; } = "#000000";
+    // Null in settings files written before outline color was editable;
+    // Normalize defaults it to the saved shadow color.
+    public string? OutlineColor { get; init; }
     public int ColorPresetIndex { get; init; }
     public OutputFormat OutputFormat { get; init; } = OutputFormat.KeepOriginal;
     public OutputLocationMode OutputLocationMode { get; init; } = OutputLocationMode.OriginalFolder;
@@ -32,15 +35,20 @@ public sealed record AppSettings
     public static AppSettings Default { get; } = new();
 
     public WatermarkColors Colors =>
-        new(RgbColor.FromHex(TextColor), RgbColor.FromHex(ShadowColor));
+        new(
+            RgbColor.FromHex(TextColor),
+            RgbColor.FromHex(ShadowColor),
+            RgbColor.FromHex(OutlineColor ?? ShadowColor));
 
     public AppSettings Normalize()
     {
+        var shadowColor = NormalizeColor(ShadowColor, "#000000");
         return this with
         {
             Version = 1,
             TextColor = NormalizeColor(TextColor, "#FFFFFF"),
-            ShadowColor = NormalizeColor(ShadowColor, "#000000"),
+            ShadowColor = shadowColor,
+            OutlineColor = NormalizeColor(OutlineColor, shadowColor),
             ColorPresetIndex = ColorPresetIndex is >= 0 and <= 5 ? ColorPresetIndex : 0,
             Quality = Math.Clamp(Quality, 70, 100),
             WindowWidth = Math.Max(1100, WindowWidth),

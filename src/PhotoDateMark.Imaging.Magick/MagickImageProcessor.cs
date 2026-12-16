@@ -154,7 +154,10 @@ public sealed class MagickImageProcessor
     {
         if (image.ColorSpace == ColorSpace.Gray)
         {
-            colors = new WatermarkColors(ToGrayscale(colors.Text), ToGrayscale(colors.Shadow));
+            colors = new WatermarkColors(
+                ToGrayscale(colors.Text),
+                ToGrayscale(colors.Shadow),
+                ToGrayscale(colors.OutlineColor));
         }
 
         var text = exifTime.ToString(_style.DateTimeFormat, CultureInfo.InvariantCulture);
@@ -205,7 +208,7 @@ public sealed class MagickImageProcessor
         {
             // Paint the outline first, then the fill. A centered stroke painted
             // together with the fill eats into the text color.
-            CreateTextDrawable(fontSize, colors.Shadow, colors.Shadow, outlineWidth * 2)
+            CreateTextDrawable(fontSize, colors.OutlineColor, colors.OutlineColor, outlineWidth * 2)
                 .Text(textX, textY, text)
                 .Draw(overlay);
         }

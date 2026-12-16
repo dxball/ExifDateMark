@@ -12,7 +12,11 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow();
+            var window = new MainWindow(Program.InitialPaths);
+            desktop.MainWindow = window;
+            var pipeCancellation = new CancellationTokenSource();
+            SingleInstance.StartPipeServer(window, pipeCancellation.Token);
+            desktop.Exit += (_, _) => pipeCancellation.Cancel();
         }
 
         base.OnFrameworkInitializationCompleted();

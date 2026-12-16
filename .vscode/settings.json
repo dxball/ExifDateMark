@@ -1,0 +1,10 @@
+{
+    "csharp.debug.justMyCode": true,
+    "dotnet.defaultSolution": "PhotoDateMark.sln",
+    "editor.tabSize": 4,
+    "files.associations": {
+        "*.axaml": "xml"
+    },
+    "omnisharp.enableRoslynAnalyzers": true,
+    "omnisharp.useModernNet": true
+}

@@ -22,6 +22,8 @@ public sealed class MainForm : Form
     private Image? _previewWatermarkImage;
     private Image? _previewOriginalImage;
     private string? _previewPath;
+    private CancellationTokenSource? _previewCts;
+    private int _previewVersion;
     private readonly Label _status = new();
     private readonly ProgressBar _progressBar = new();
     private readonly Label _etaLabel = new();
@@ -46,6 +48,7 @@ public sealed class MainForm : Form
     private List<ProcessingReportEntry> _lastReport = [];
     private readonly Button _textColorButton = new();
     private readonly Button _shadowColorButton = new();
+    private readonly Button _outlineColorButton = new();
     private readonly SettingsStore _settingsStore = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "PhotoDateMark",
@@ -301,10 +304,13 @@ public sealed class MainForm : Form
         var customColors = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         _textColorButton.AutoSize = true;
         _shadowColorButton.AutoSize = true;
-        _textColorButton.Click += async (_, _) => await ChooseColorAsync(isText: true);
-        _shadowColorButton.Click += async (_, _) => await ChooseColorAsync(isText: false);
+        _outlineColorButton.AutoSize = true;
+        _textColorButton.Click += async (_, _) => await ChooseColorAsync(0);
+        _shadowColorButton.Click += async (_, _) => await ChooseColorAsync(1);
+        _outlineColorButton.Click += async (_, _) => await ChooseColorAsync(2);
         customColors.Controls.Add(_textColorButton);
         customColors.Controls.Add(_shadowColorButton);
+        customColors.Controls.Add(_outlineColorButton);
         _includeShadow.Text = "陰影";
         _includeShadow.Checked = _settings.IncludeShadow;
         _includeShadow.AutoSize = true;
@@ -615,21 +621,46 @@ public sealed class MainForm : Form
         var photo = SelectedPhoto;
         if (photo is null || photo.Status == PhotoStatus.Missing)
         {
+            _previewCts?.Cancel();
             ClearPreview();
             return;
         }
 
+        // Debounce + cancel stale work so continuous color changes only
+        // render the latest state; keep the last preview visible meanwhile.
+        _previewCts?.Cancel();
+        _previewCts = new CancellationTokenSource();
+        var token = _previewCts.Token;
+        var version = ++_previewVersion;
+        var colors = CurrentColors;
+        var includeShadow = _includeShadow.Checked;
+        var outlineWidth = (double)_outlineWidth.Value;
+        var isNewPhoto = !string.Equals(_previewPath, photo.Path, StringComparison.OrdinalIgnoreCase);
         try
         {
-            var colors = CurrentColors;
-            var isNewPhoto = !string.Equals(_previewPath, photo.Path, StringComparison.OrdinalIgnoreCase);
-            var watermarkBytes = await Task.Run(() => _processor.CreatePreview(photo, colors, includeShadow: _includeShadow.Checked, outlineWidthPercent: (double)_outlineWidth.Value));
+            await Task.Delay(150, token);
+            var watermarkBytes = await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                return _processor.CreatePreview(photo, colors,
+                    includeShadow: includeShadow, outlineWidthPercent: outlineWidth);
+            }, token);
             var watermarkImage = ImageFromBytes(watermarkBytes);
             Image? originalImage = _previewOriginalImage;
             if (isNewPhoto || originalImage is null)
             {
-                var originalBytes = await Task.Run(() => _processor.CreatePreview(photo, colors, showWatermark: false));
+                var originalBytes = await Task.Run(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    return _processor.CreatePreview(photo, colors, showWatermark: false);
+                }, token);
                 originalImage = ImageFromBytes(originalBytes);
+            }
+            if (version != _previewVersion || token.IsCancellationRequested)
+            {
+                watermarkImage.Dispose();
+                if (!ReferenceEquals(originalImage, _previewOriginalImage)) originalImage?.Dispose();
+                return;
             }
 
             var oldWatermark = _previewWatermarkImage;
@@ -642,9 +673,10 @@ public sealed class MainForm : Form
             oldOriginal?.Dispose();
             _status.Text = $"{photo.FileName}：{photo.Message ?? photo.Status.ToString()}";
         }
+        catch (OperationCanceledException) { /* superseded by a newer request */ }
         catch (Exception ex)
         {
-            _status.Text = $"預覽失敗：{ex.Message}";
+            if (version == _previewVersion) _status.Text = $"預覽失敗：{ex.Message}";
         }
     }
 
@@ -665,9 +697,10 @@ public sealed class MainForm : Form
         _previewPath = null;
     }
 
-    private async Task ChooseColorAsync(bool isText)
+    // target: 0 = text, 1 = shadow, 2 = outline
+    private async Task ChooseColorAsync(int target)
     {
-        var current = isText ? _colors.Text : _colors.Shadow;
+        var current = target switch { 0 => _colors.Text, 1 => _colors.Shadow, _ => _colors.OutlineColor };
         using var dialog = new ColorDialog
         {
             Color = Color.FromArgb(current.Red, current.Green, current.Blue),
@@ -679,7 +712,12 @@ public sealed class MainForm : Form
         }
 
         var selected = new RgbColor(dialog.Color.R, dialog.Color.G, dialog.Color.B);
-        _colors = isText ? _colors with { Text = selected } : _colors with { Shadow = selected };
+        _colors = target switch
+        {
+            0 => _colors with { Text = selected },
+            1 => _colors with { Shadow = selected },
+            _ => _colors with { Outline = selected },
+        };
         _loadingSettings = true;
         _colorPreset.SelectedIndex = WatermarkColors.Presets.Count;
         _loadingSettings = false;
@@ -698,6 +736,11 @@ public sealed class MainForm : Form
         _shadowColorButton.Text = $"{(CurrentLanguageCode switch { UiText.TraditionalChineseTaiwan => "陰影", UiText.JapaneseJapan => "影", _ => "Shadow" })} {_colors.Shadow.ToHex()}";
         _shadowColorButton.BackColor = Color.FromArgb(_colors.Shadow.Red, _colors.Shadow.Green, _colors.Shadow.Blue);
         _shadowColorButton.ForeColor = _colors.Shadow.Red + _colors.Shadow.Green + _colors.Shadow.Blue > 420
+            ? Color.Black
+            : Color.White;
+        _outlineColorButton.Text = $"{(CurrentLanguageCode switch { UiText.TraditionalChineseTaiwan => "外框", UiText.JapaneseJapan => "輪郭", _ => "Outline" })} {_colors.OutlineColor.ToHex()}";
+        _outlineColorButton.BackColor = Color.FromArgb(_colors.OutlineColor.Red, _colors.OutlineColor.Green, _colors.OutlineColor.Blue);
+        _outlineColorButton.ForeColor = _colors.OutlineColor.Red + _colors.OutlineColor.Green + _colors.OutlineColor.Blue > 420
             ? Color.Black
             : Color.White;
     }
@@ -733,6 +776,7 @@ public sealed class MainForm : Form
             {
                 TextColor = _colors.Text.ToHex(),
                 ShadowColor = _colors.Shadow.ToHex(),
+                OutlineColor = _colors.OutlineColor.ToHex(),
                 ColorPresetIndex = Math.Max(0, _colorPreset.SelectedIndex),
                 OutputFormat = (OutputFormat)Math.Max(0, _outputFormat.SelectedIndex),
                 OutputLocationMode = (OutputLocationMode)Math.Max(0, _outputLocation.SelectedIndex),

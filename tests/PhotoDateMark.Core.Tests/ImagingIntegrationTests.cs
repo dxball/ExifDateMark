@@ -100,6 +100,42 @@ public sealed class ImagingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Preview_UsesIndependentOutlineColor()
+    {
+        var sourcePath = CreateJpegWithExif("outline.jpg");
+        var scan = new PhotoScanner().Scan(sourcePath);
+        // White text, black shadow (disabled), blue outline.
+        var colors = new WatermarkColors(
+            new RgbColor(255, 255, 255),
+            new RgbColor(0, 0, 0),
+            new RgbColor(0, 0, 255));
+
+        var preview = new MagickImageProcessor().CreatePreview(
+            scan, colors, 800, 600, includeShadow: false, outlineWidthPercent: 12);
+
+        using var image = new MagickImage(preview);
+        using var pixels = image.GetPixels();
+        var foundBlue = false;
+        for (var y = 500; y < 600 && !foundBlue; y++)
+        {
+            for (var x = 400; x < 800; x++)
+            {
+                var pixel = pixels.GetPixel(x, y);
+                var red = pixel.GetChannel(0);
+                var green = pixel.GetChannel(1);
+                var blue = pixel.GetChannel(2);
+                if (blue > 40000 && blue > red + 20000 && blue > green + 20000)
+                {
+                    foundBlue = true;
+                    break;
+                }
+            }
+        }
+
+        Assert.True(foundBlue, "Preview watermark did not contain blue outline pixels.");
+    }
+
+    [Fact]
     public void Scan_MarksPhotoWithoutExifTime()
     {
         var path = Path.Combine(_testRoot, "no-exif.png");

@@ -35,6 +35,7 @@ public sealed class SettingsStoreTests : IDisposable
         {
             TextColor = "#FF8C00",
             ShadowColor = "#102030",
+            OutlineColor = "#405060",
             ColorPresetIndex = 5,
             OutputFormat = OutputFormat.Png,
             OutputLocationMode = OutputLocationMode.CustomFolder,
@@ -57,6 +58,16 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(result.RecoveredFromCorruption);
         Assert.Equal(settings, result.Settings);
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp"));
+    }
+
+    [Fact]
+    public void Load_OldSettingsWithoutOutlineColorDefaultsOutlineToShadow()
+    {
+        var path = Path.Combine(_testRoot, "settings.json");
+        File.WriteAllText(path, """{"version":1,"textColor":"#FFFFFF","shadowColor":"#123456"}""");
+        var result = new SettingsStore(path).Load();
+        Assert.Equal("#123456", result.Settings.OutlineColor);
+        Assert.Equal(result.Settings.Colors.Shadow, result.Settings.Colors.OutlineColor);
     }
 
     [Fact]

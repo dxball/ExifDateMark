@@ -22,7 +22,7 @@ public sealed class MainWindow : Window
     private static readonly string[] PhotoExtensions =
         [".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".heic", ".heif"];
 
-    private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Text =
+    internal static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Text =
         new Dictionary<string, IReadOnlyDictionary<string, string>>
         {
             ["zh-TW"] = new Dictionary<string, string>
@@ -40,12 +40,15 @@ public sealed class MainWindow : Window
                 ["ChooseFolder"] = "選擇…", ["ProcessCurrent"] = "處理目前照片",
                 ["ProcessChecked"] = "處理勾選照片", ["Cancel"] = "取消", ["Fit"] = "符合視窗", ["ViewWatermark"] = "檢視浮水印", ["Original"] = "原圖對照",
                 ["Language"] = "語言", ["FollowWindows"] = "跟隨 Windows",
-                ["TextColor"] = "文字顏色", ["ShadowColor"] = "陰影顏色", ["Preset"] = "顏色組合",
+                ["TextColor"] = "文字顏色", ["ShadowColor"] = "陰影顏色", ["OutlineColor"] = "外框顏色", ["Preset"] = "顏色組合",
                 ["Custom"] = "自訂", ["Ready"] = "就緒", ["NoExif"] = "無 EXIF 時間",
                 ["Unsupported"] = "不支援", ["Missing"] = "檔案不存在", ["Failed"] = "失敗",
                 ["Completed"] = "完成", ["Processing"] = "處理中", ["Scanning"] = "掃描中",
                 ["Done"] = "完成 {0}、失敗 {1}、取消 {2}", ["Eta"] = "預估剩餘 {0}",
-                ["Calculating"] = "計算中…",
+                ["Calculating"] = "計算中…", ["About"] = "關於", ["Version"] = "版本",
+                ["OfflineExplanation"] = "PhotoDateMark 完全離線處理照片，不會連網或上傳照片。",
+                ["ThirdPartyLicenses"] = "第三方授權", ["OpenSettingsFolder"] = "開啟設定資料夾",
+                ["OpenLogsFolder"] = "開啟記錄資料夾", ["CopyDiagnostics"] = "複製診斷資訊", ["Close"] = "關閉",
             },
             ["en-US"] = new Dictionary<string, string>
             {
@@ -62,12 +65,15 @@ public sealed class MainWindow : Window
                 ["ChooseFolder"] = "Choose…", ["ProcessCurrent"] = "Process current photo",
                 ["ProcessChecked"] = "Process checked photos", ["Cancel"] = "Cancel", ["Fit"] = "Fit window", ["ViewWatermark"] = "View watermark", ["Original"] = "Hold: original",
                 ["Language"] = "Language", ["FollowWindows"] = "Follow Windows",
-                ["TextColor"] = "Text color", ["ShadowColor"] = "Shadow color", ["Preset"] = "Color preset",
+                ["TextColor"] = "Text color", ["ShadowColor"] = "Shadow color", ["OutlineColor"] = "Outline color", ["Preset"] = "Color preset",
                 ["Custom"] = "Custom", ["Ready"] = "Ready", ["NoExif"] = "No EXIF time",
                 ["Unsupported"] = "Unsupported", ["Missing"] = "File missing", ["Failed"] = "Failed",
                 ["Completed"] = "Completed", ["Processing"] = "Processing", ["Scanning"] = "Scanning",
                 ["Done"] = "Done {0}, failed {1}, cancelled {2}", ["Eta"] = "ETA {0}",
-                ["Calculating"] = "Calculating…",
+                ["Calculating"] = "Calculating…", ["About"] = "About", ["Version"] = "Version",
+                ["OfflineExplanation"] = "PhotoDateMark processes photos fully offline. It does not connect to the internet or upload photos.",
+                ["ThirdPartyLicenses"] = "Third-party licenses", ["OpenSettingsFolder"] = "Open settings folder",
+                ["OpenLogsFolder"] = "Open logs folder", ["CopyDiagnostics"] = "Copy diagnostics", ["Close"] = "Close",
             },
             ["ja-JP"] = new Dictionary<string, string>
             {
@@ -85,12 +91,15 @@ public sealed class MainWindow : Window
                 ["ProcessChecked"] = "チェックした写真を処理", ["Cancel"] = "キャンセル",
                 ["Fit"] = "ウィンドウに合わせる", ["ViewWatermark"] = "透かしを表示", ["Original"] = "長押し：原画", ["Language"] = "言語",
                 ["FollowWindows"] = "Windows に従う", ["TextColor"] = "文字色",
-                ["ShadowColor"] = "影の色", ["Preset"] = "色の組み合わせ", ["Custom"] = "カスタム",
+                ["ShadowColor"] = "影の色", ["OutlineColor"] = "輪郭色", ["Preset"] = "色の組み合わせ", ["Custom"] = "カスタム",
                 ["Ready"] = "準備完了", ["NoExif"] = "EXIF 時刻なし", ["Unsupported"] = "未対応",
                 ["Missing"] = "ファイルがありません", ["Failed"] = "失敗", ["Completed"] = "完了",
                 ["Processing"] = "処理中", ["Scanning"] = "スキャン中",
                 ["Done"] = "完了 {0}、失敗 {1}、キャンセル {2}", ["Eta"] = "残り約 {0}",
-                ["Calculating"] = "計算中…",
+                ["Calculating"] = "計算中…", ["About"] = "このアプリについて", ["Version"] = "バージョン",
+                ["OfflineExplanation"] = "PhotoDateMark は写真を完全にオフラインで処理します。インターネット接続や写真のアップロードは行いません。",
+                ["ThirdPartyLicenses"] = "サードパーティライセンス", ["OpenSettingsFolder"] = "設定フォルダーを開く",
+                ["OpenLogsFolder"] = "ログフォルダーを開く", ["CopyDiagnostics"] = "診断情報をコピー", ["Close"] = "閉じる",
             },
         };
 
@@ -146,8 +155,10 @@ public sealed class MainWindow : Window
     private readonly ComboBox _preset = new() { Width = 200 };
     private readonly TextBox _textColorBox = new() { Width = 90 };
     private readonly TextBox _shadowColorBox = new() { Width = 90 };
+    private readonly TextBox _outlineColorBox = new() { Width = 90 };
     private readonly ColorPicker _textColorPicker = new() { Width = 120 };
     private readonly ColorPicker _shadowColorPicker = new() { Width = 120 };
+    private readonly ColorPicker _outlineColorPicker = new() { Width = 120 };
     private readonly CheckBox _shadow = new();
     private readonly CheckBox _preserveExif = new();
     private readonly CheckBox _removeGps = new();
@@ -162,12 +173,23 @@ public sealed class MainWindow : Window
     private readonly ComboBox _language = new() { Width = 230 };
     private readonly Button _cancelButton = new() { IsEnabled = false };
     private readonly Border _previewBorder;
+    private Grid? _splitGrid;
     private AppSettings _settings = AppSettings.Default;
     private string _languageCode = "zh-TW";
     private bool _loading = true;
     private bool _busy;
     private CancellationTokenSource? _cancellation;
     private int _previewVersion;
+    private CancellationTokenSource? _previewCts;
+    private string? _originalCachePath;
+    private readonly Border _previewBusy = new()
+    {
+        IsVisible = false, HorizontalAlignment = HorizontalAlignment.Right,
+        VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10),
+        CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 4),
+        Background = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0)),
+        Child = new TextBlock { Text = "更新預覽中…", Foreground = Brushes.White },
+    };
 
     public MainWindow() : this(null)
     {
@@ -180,6 +202,15 @@ public sealed class MainWindow : Window
         _languageCode = ResolveLanguage(_settings.Language);
         Width = Math.Max(1000, _settings.WindowWidth);
         Height = Math.Max(640, _settings.WindowHeight);
+        if (_settings.WindowLeft is { } winLeft && _settings.WindowTop is { } winTop)
+        {
+            // Only restore a position that intersects a current screen, so a
+            // removed monitor cannot strand the window off-screen.
+            var onScreen = Screens.All.Any(screen =>
+                new PixelRect(winLeft, winTop, (int)Width, (int)Height).Intersects(screen.WorkingArea));
+            if (onScreen) Position = new PixelPoint(winLeft, winTop);
+        }
+        if (_settings.WindowMaximized) WindowState = WindowState.Maximized;
 
         var addPhotos = LocalizedButton("AddPhotos");
         addPhotos.Click += async (_, _) => await AddPhotosAsync();
@@ -198,6 +229,9 @@ public sealed class MainWindow : Window
         processChecked.Classes.Add("accent");
         processChecked.Click += async (_, _) =>
             await ProcessAsync(_allItems.Where(i => i.IsChecked).ToList());
+        var about = LocalizedButton("About");
+        about.Click += async (_, _) =>
+            await new AboutWindow(_languageCode).ShowDialog(this);
         Localized(_cancelButton, "Cancel");
         _cancelButton.Click += (_, _) => _cancellation?.Cancel();
 
@@ -224,7 +258,7 @@ public sealed class MainWindow : Window
             {
                 addPhotos, addFolder, LocalizedCheckBox(_includeSubfolders, "IncludeSubfolders"),
                 remove, clear, processCurrent, processChecked,
-                LocalizedLabel("Language"), _language,
+                LocalizedLabel("Language"), _language, about,
             },
         };
         foreach (var child in toolbar.Children) child.Margin = new Thickness(0, 0, 8, 4);
@@ -232,6 +266,9 @@ public sealed class MainWindow : Window
         _photoList.ItemsSource = _items;
         _photoList.ItemTemplate = new FuncDataTemplate<PhotoItem>((item, _) =>
         {
+            // VirtualizingStackPanel may rebuild a recycled container with null
+            // data while clearing; never dereference a null item.
+            if (item is null) return new Border();
             var check = new CheckBox { IsChecked = item.IsChecked, IsEnabled = item.Scan.CanProcess };
             check.IsCheckedChanged += (_, _) => item.IsChecked = check.IsChecked == true;
             var text = new TextBlock { Text = item.Display, VerticalAlignment = VerticalAlignment.Center };
@@ -315,7 +352,8 @@ public sealed class MainWindow : Window
         _previewBorder = new Border
         {
             Margin = new Thickness(0, 8, 0, 0), CornerRadius = new CornerRadius(12),
-            ClipToBounds = true, Background = Brushes.DimGray, Child = _previewImage,
+            ClipToBounds = true, Background = Brushes.DimGray,
+            Child = new Grid { Children = { _previewImage, _previewBusy } },
         };
 
         _preset.ItemsSource = WatermarkColors.Presets.Select(p => p.Name)
@@ -327,12 +365,14 @@ public sealed class MainWindow : Window
             var colors = WatermarkColors.Presets[_preset.SelectedIndex].Colors;
             _textColorBox.Text = colors.Text.ToHex();
             _shadowColorBox.Text = colors.Shadow.ToHex();
+            _outlineColorBox.Text = colors.OutlineColor.ToHex();
             SyncColorPickers();
             SaveSettings();
             await RefreshPreviewAsync();
         };
         _textColorBox.LostFocus += async (_, _) => await OnCustomColorAsync();
         _shadowColorBox.LostFocus += async (_, _) => await OnCustomColorAsync();
+        _outlineColorBox.LostFocus += async (_, _) => await OnCustomColorAsync();
         _textColorPicker.ColorChanged += async (_, e) =>
         {
             if (_loading) return;
@@ -343,6 +383,12 @@ public sealed class MainWindow : Window
         {
             if (_loading) return;
             _shadowColorBox.Text = $"#{e.NewColor.R:X2}{e.NewColor.G:X2}{e.NewColor.B:X2}";
+            await OnCustomColorAsync();
+        };
+        _outlineColorPicker.ColorChanged += async (_, e) =>
+        {
+            if (_loading) return;
+            _outlineColorBox.Text = $"#{e.NewColor.R:X2}{e.NewColor.G:X2}{e.NewColor.B:X2}";
             await OnCustomColorAsync();
         };
         _shadow.IsCheckedChanged += async (_, _) => { SaveSettings(); await RefreshPreviewAsync(); };
@@ -375,6 +421,7 @@ public sealed class MainWindow : Window
         AddSetting(LocalizedLabel("Preset")); AddSetting(_preset);
         AddSetting(LocalizedLabel("TextColor")); AddSetting(_textColorPicker); AddSetting(_textColorBox);
         AddSetting(LocalizedLabel("ShadowColor")); AddSetting(_shadowColorPicker); AddSetting(_shadowColorBox);
+        AddSetting(LocalizedLabel("OutlineColor")); AddSetting(_outlineColorPicker); AddSetting(_outlineColorBox);
         AddSetting(LocalizedCheckBox(_shadow, "Shadow"));
         AddSetting(LocalizedLabel("Outline")); AddSetting(_outline);
         AddSetting(LocalizedLabel("OutputFormat")); AddSetting(_outputFormat);
@@ -392,9 +439,26 @@ public sealed class MainWindow : Window
         right.Children.Add(settings);
         right.Children.Add(_previewBorder);
 
-        var split = new Grid { ColumnDefinitions = new ColumnDefinitions("5*,7*") };
-        Grid.SetColumn(left, 0); Grid.SetColumn(right, 1);
-        split.Children.Add(left); split.Children.Add(right);
+        var ratio = Math.Clamp(_settings.SplitterRatio, 0.3, 0.75);
+        var split = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions(
+                $"{ratio * 100:0.##}*,6,{(1 - ratio) * 100:0.##}*"),
+        };
+        _splitGrid = split;
+        var splitter = new GridSplitter
+        {
+            Width = 6,
+            ResizeDirection = GridResizeDirection.Columns,
+            Background = Brushes.Transparent,
+        };
+        splitter.DragCompleted += (_, _) => SaveSettings();
+        Grid.SetColumn(left, 0);
+        Grid.SetColumn(splitter, 1);
+        Grid.SetColumn(right, 2);
+        split.Children.Add(left);
+        split.Children.Add(splitter);
+        split.Children.Add(right);
 
         var bottom = new DockPanel { Margin = new Thickness(12, 0, 12, 12) };
         DockPanel.SetDock(_cancelButton, Dock.Right);
@@ -425,6 +489,42 @@ public sealed class MainWindow : Window
                 .Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
             if (paths.Count > 0) await AddPathsAsync(paths);
         });
+
+        // Keyboard shortcuts. Text-editing controls keep their own keys
+        // (Ctrl+A / Delete inside a TextBox must not touch the photo list).
+        AddHandler(KeyDownEvent, async (_, e) =>
+        {
+            var editing = e.Source is TextBox or NumericUpDown;
+            var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            switch (e.Key)
+            {
+                case Key.O when ctrl && !shift && !_busy:
+                    e.Handled = true; await AddPhotosAsync(); break;
+                case Key.O when ctrl && shift && !_busy:
+                    e.Handled = true; await AddFolderAsync(); break;
+                case Key.Enter when ctrl && !_busy:
+                    e.Handled = true;
+                    await ProcessAsync(_allItems.Where(i => i.IsChecked).ToList());
+                    break;
+                case Key.A when ctrl && !shift && !editing:
+                    e.Handled = true; SetChecked(i => i.Scan.CanProcess); break;
+                case Key.A when ctrl && shift && !editing:
+                    e.Handled = true; SetChecked(_ => false); break;
+                case Key.Delete when !editing && !_busy:
+                    e.Handled = true; RemoveSelected(); break;
+                case Key.D0 when ctrl:
+                    e.Handled = true; _previewImage.Fit(); break;
+                case Key.D1 when ctrl:
+                    e.Handled = true; _previewImage.ActualSize(); break;
+                case Key.W when ctrl && !shift:
+                    e.Handled = true; _previewImage.ViewWatermark(); break;
+                case Key.F1:
+                    e.Handled = true;
+                    await new AboutWindow(_languageCode).ShowDialog(this);
+                    break;
+            }
+        }, global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         LoadSettingsIntoControls();
         ApplyLanguage();
@@ -495,6 +595,7 @@ public sealed class MainWindow : Window
         _preset.SelectedIndex = Math.Clamp(_settings.ColorPresetIndex, 0, 5);
         _textColorBox.Text = _settings.TextColor;
         _shadowColorBox.Text = _settings.ShadowColor;
+        _outlineColorBox.Text = _settings.OutlineColor ?? _settings.ShadowColor;
         SyncColorPickers();
         _shadow.IsChecked = _settings.IncludeShadow;
         _outline.Value = (decimal)_settings.OutlineWidthPercent;
@@ -512,7 +613,8 @@ public sealed class MainWindow : Window
         {
             return new WatermarkColors(
                 RgbColor.FromHex(_textColorBox.Text ?? "#FFFFFF"),
-                RgbColor.FromHex(_shadowColorBox.Text ?? "#000000"));
+                RgbColor.FromHex(_shadowColorBox.Text ?? "#000000"),
+                RgbColor.FromHex(_outlineColorBox.Text ?? _shadowColorBox.Text ?? "#000000"));
         }
         catch { return _settings.Colors; }
     }
@@ -534,6 +636,7 @@ public sealed class MainWindow : Window
         {
             TextColor = colors.Text.ToHex(),
             ShadowColor = colors.Shadow.ToHex(),
+            OutlineColor = colors.OutlineColor.ToHex(),
             ColorPresetIndex = Math.Max(0, _preset.SelectedIndex),
             OutputFormat = (OutputFormat)Math.Max(0, _outputFormat.SelectedIndex),
             OutputLocationMode = (OutputLocationMode)Math.Max(0, _outputLocation.SelectedIndex),
@@ -546,10 +649,30 @@ public sealed class MainWindow : Window
             SetOutputFileTimeToExifTime = _setFileTime.IsChecked == true,
             Language = _language.SelectedIndex switch
             { 1 => "zh-TW", 2 => "en-US", 3 => "ja-JP", _ => "FollowWindows" },
-            WindowWidth = (int)Width,
-            WindowHeight = (int)Height,
+            WindowWidth = WindowState == WindowState.Maximized
+                ? _settings.WindowWidth : (int)Width,
+            WindowHeight = WindowState == WindowState.Maximized
+                ? _settings.WindowHeight : (int)Height,
+            WindowLeft = WindowState == WindowState.Maximized
+                ? _settings.WindowLeft : Position.X,
+            WindowTop = WindowState == WindowState.Maximized
+                ? _settings.WindowTop : Position.Y,
+            WindowMaximized = WindowState == WindowState.Maximized,
+            SplitterRatio = CurrentSplitterRatio(),
         };
         try { _settingsStore.Save(_settings); } catch { /* settings must not crash UI */ }
+    }
+
+    private double CurrentSplitterRatio()
+    {
+        if (_splitGrid is null || _splitGrid.ColumnDefinitions.Count < 3)
+            return _settings.SplitterRatio;
+        var leftWidth = _splitGrid.ColumnDefinitions[0].ActualWidth;
+        var rightWidth = _splitGrid.ColumnDefinitions[2].ActualWidth;
+        var total = leftWidth + rightWidth;
+        return total > 0
+            ? Math.Clamp(leftWidth / total, 0.3, 0.75)
+            : _settings.SplitterRatio;
     }
 
     private ProcessingOptions CurrentOptions() => new(
@@ -569,6 +692,7 @@ public sealed class MainWindow : Window
         var colors = CurrentColors();
         _textColorPicker.Color = Color.FromRgb(colors.Text.Red, colors.Text.Green, colors.Text.Blue);
         _shadowColorPicker.Color = Color.FromRgb(colors.Shadow.Red, colors.Shadow.Green, colors.Shadow.Blue);
+        _outlineColorPicker.Color = Color.FromRgb(colors.OutlineColor.Red, colors.OutlineColor.Green, colors.OutlineColor.Blue);
     }
 
     private void UpdateStatus()
@@ -591,10 +715,22 @@ public sealed class MainWindow : Window
 
     private void RefreshList()
     {
+        // Incremental diff instead of Clear()+re-add: clearing makes the
+        // virtualizing panel recycle containers and rebuild templates with
+        // null data (NullReferenceException), and loses scroll/selection.
         var selected = _photoList.SelectedItem as PhotoItem;
-        _items.Clear();
-        foreach (var item in _allItems.Where(MatchesFilter)) _items.Add(item);
-        if (selected is not null && _items.Contains(selected)) _photoList.SelectedItem = selected;
+        var desired = _allItems.Where(MatchesFilter).ToList();
+        for (var i = _items.Count - 1; i >= 0; i--)
+            if (!desired.Contains(_items[i])) _items.RemoveAt(i);
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var current = _items.IndexOf(desired[i]);
+            if (current < 0) _items.Insert(i, desired[i]);
+            else if (current != i) _items.Move(current, i);
+        }
+        if (selected is not null && _items.Contains(selected) &&
+            !ReferenceEquals(_photoList.SelectedItem, selected))
+            _photoList.SelectedItem = selected;
         UpdateStatus();
     }
 
@@ -828,6 +964,15 @@ public sealed class MainWindow : Window
         await RefreshPreviewAsync();
     }
 
+    /// <summary>Paths forwarded from a second launch / drag onto the exe.</summary>
+    public void ReceiveExternalPaths(IReadOnlyList<string> paths)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        if (paths.Count > 0) _ = AddPathsAsync(paths);
+    }
+
     /// <summary>Synchronous load for headless screenshot/smoke verification.</summary>
     public void LoadPathsSync(IReadOnlyList<string> paths)
     {
@@ -856,6 +1001,7 @@ public sealed class MainWindow : Window
         _watermarkBitmap = new Bitmap(stream);
         using var originalStream = new MemoryStream(originalBytes);
         _originalBitmap = new Bitmap(originalStream);
+        _originalCachePath = item.Scan.Path;
         _previewImage.Source = _watermarkBitmap;
     }
 
@@ -863,27 +1009,62 @@ public sealed class MainWindow : Window
     {
         if (_photoList.SelectedItem is not PhotoItem item)
         {
+            _previewCts?.Cancel();
             _previewImage.Source = null;
+            _previewBusy.IsVisible = false;
             return;
         }
+        // Debounce + cancel stale work: continuous color changes must not
+        // queue a full render per tick or freeze on the original photo.
+        // The last preview stays visible until the new one is ready.
+        _previewCts?.Cancel();
+        _previewCts = new CancellationTokenSource();
+        var token = _previewCts.Token;
         var version = ++_previewVersion;
         var colors = CurrentColors();
         var shadow = _shadow.IsChecked == true;
         var outline = (double)(_outline.Value ?? 4.5m);
+        var needOriginal = !string.Equals(_originalCachePath, item.Scan.Path,
+            StringComparison.OrdinalIgnoreCase) || _originalBitmap is null;
+        _previewBusy.IsVisible = true;
         try
         {
-            var bytes = await Task.Run(() => _processor.CreatePreview(
-                item.Scan, colors, includeShadow: shadow, outlineWidthPercent: outline));
-            var originalBytes = await Task.Run(() => _processor.CreatePreview(
-                item.Scan, colors, showWatermark: false));
-            if (version != _previewVersion) return;
+            await Task.Delay(150, token);
+            var bytes = await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                return _processor.CreatePreview(
+                    item.Scan, colors, includeShadow: shadow, outlineWidthPercent: outline);
+            }, token);
+            byte[]? originalBytes = null;
+            if (needOriginal)
+            {
+                originalBytes = await Task.Run(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    return _processor.CreatePreview(item.Scan, colors, showWatermark: false);
+                }, token);
+            }
+            if (version != _previewVersion || token.IsCancellationRequested) return;
             using var stream = new MemoryStream(bytes);
             _watermarkBitmap = new Bitmap(stream);
-            using var originalStream = new MemoryStream(originalBytes);
-            _originalBitmap = new Bitmap(originalStream);
+            if (originalBytes is not null)
+            {
+                using var originalStream = new MemoryStream(originalBytes);
+                _originalBitmap = new Bitmap(originalStream);
+                _originalCachePath = item.Scan.Path;
+            }
             _previewImage.Source = _watermarkBitmap;
         }
-        catch (Exception ex) { _status.Text = ex.Message; }
+        catch (OperationCanceledException) { /* superseded by a newer request */ }
+        catch (Exception ex)
+        {
+            if (version == _previewVersion) _status.Text = ex.Message;
+        }
+        finally
+        {
+            if (version == _previewVersion) _previewBusy.IsVisible = false;
+        }
     }
 
     private void SetBusy(bool busy)

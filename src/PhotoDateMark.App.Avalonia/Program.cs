@@ -23,7 +23,46 @@ internal static class Program
             return Screenshot(null, args.Where(a => !a.StartsWith("--")).ToArray());
         }
 
+        var aboutIndex = Array.FindIndex(
+            args,
+            arg => string.Equals(arg, "--screenshot-about", StringComparison.OrdinalIgnoreCase));
+        if (aboutIndex >= 0 && aboutIndex + 1 < args.Length)
+        {
+            return ScreenshotAbout(args[aboutIndex + 1]);
+        }
+
+        if (!SingleInstance.TryAcquire(out var mutex))
+        {
+            SingleInstance.ForwardToExistingInstance(args);
+            return 0;
+        }
+
+        using var instanceMutex = mutex;
+        InitialPaths = args;
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>Photo paths from the first launch (drag onto exe / CLI).</summary>
+    internal static string[] InitialPaths { get; private set; } = [];
+
+    private static int ScreenshotAbout(string outputPath)
+    {
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .SetupWithoutStarting();
+
+        var window = new AboutWindow("zh-TW");
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        using var bitmap = window.CaptureRenderedFrame()
+            ?? throw new InvalidOperationException("Headless frame capture returned null.");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        using var stream = File.Create(outputPath);
+        bitmap.Save(stream, new PngBitmapEncoderOptions());
+        stream.Flush();
+        window.Close();
+        return 0;
     }
 
     private static int Screenshot(string? outputPath, string[]? photoPaths = null)

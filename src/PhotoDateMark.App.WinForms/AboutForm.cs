@@ -54,6 +54,7 @@ internal sealed class AboutForm : Form
             Multiline = true,
             ReadOnly = true,
             ScrollBars = ScrollBars.Vertical,
+            TabStop = false,
             Text = UiText.Get("ThirdPartyLicenses", languageCode) + Environment.NewLine +
                    "Magick.NET / ImageMagick — Apache License 2.0" + Environment.NewLine +
                    "MetadataExtractor — Apache License 2.0" + Environment.NewLine +

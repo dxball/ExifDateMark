@@ -1,0 +1,61 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+
+namespace PhotoDateMark.App.Avalonia;
+
+internal static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var screenshotIndex = Array.FindIndex(
+            args,
+            arg => string.Equals(arg, "--screenshot", StringComparison.OrdinalIgnoreCase));
+        if (screenshotIndex >= 0 && screenshotIndex + 1 < args.Length)
+        {
+            return Screenshot(args[screenshotIndex + 1], args.Skip(screenshotIndex + 2).ToArray());
+        }
+
+        if (args.Contains("--smoke-test", StringComparer.OrdinalIgnoreCase))
+        {
+            return Screenshot(null, args.Where(a => !a.StartsWith("--")).ToArray());
+        }
+
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
+
+    private static int Screenshot(string? outputPath, string[]? photoPaths = null)
+    {
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .SetupWithoutStarting();
+
+        var window = new MainWindow();
+        if (photoPaths is { Length: > 0 }) window.LoadPathsSync(photoPaths);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        if (outputPath is not null)
+        {
+            Dispatcher.UIThread.RunJobs();
+            using var bitmap = window.CaptureRenderedFrame()
+                ?? throw new InvalidOperationException("Headless frame capture returned null.");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+            using var stream = File.Create(outputPath);
+            bitmap.Save(stream, new PngBitmapEncoderOptions());
+            stream.Flush();
+        }
+
+        window.Close();
+        return 0;
+    }
+
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .WithInterFont()
+            .LogToTrace();
+}

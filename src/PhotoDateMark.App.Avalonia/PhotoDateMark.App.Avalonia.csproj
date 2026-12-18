@@ -5,6 +5,7 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <AssemblyName>PhotoDateMark</AssemblyName>
+        <ApplicationIcon>..\..\assets\PhotoDateMark.ico</ApplicationIcon>
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="..\PhotoDateMark.Core\PhotoDateMark.Core.csproj" />
@@ -17,5 +18,8 @@
       <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
       <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
       <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    </ItemGroup>
+    <ItemGroup>
+        <AvaloniaResource Include="..\..\assets\PhotoDateMark.png" Link="Assets\PhotoDateMark.png" />
     </ItemGroup>
 </Project>

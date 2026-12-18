@@ -80,12 +80,6 @@ public sealed record SettingsLoadResult(
 
 public sealed class SettingsStore
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
 
     private readonly string _path;
 
@@ -104,7 +98,7 @@ public sealed class SettingsStore
         try
         {
             var json = File.ReadAllText(_path);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions)
+            var settings = JsonSerializer.Deserialize(json, AppSettingsJsonContext.Default.AppSettings)
                 ?? throw new JsonException("Settings JSON was empty.");
             return new SettingsLoadResult(settings.Normalize());
         }
@@ -125,7 +119,7 @@ public sealed class SettingsStore
         var tempPath = Path.Combine(directory, $".settings.{Guid.NewGuid():N}.tmp");
         try
         {
-            var json = JsonSerializer.Serialize(settings.Normalize(), JsonOptions);
+            var json = JsonSerializer.Serialize(settings.Normalize(), AppSettingsJsonContext.Default.AppSettings);
             File.WriteAllText(tempPath, json);
             File.Move(tempPath, _path, overwrite: true);
         }
@@ -152,4 +146,13 @@ public sealed class SettingsStore
 
         return candidate;
     }
+}
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    WriteIndented = true,
+    Converters = [typeof(JsonStringEnumConverter<OutputFormat>), typeof(JsonStringEnumConverter<OutputLocationMode>)])]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class AppSettingsJsonContext : JsonSerializerContext
+{
 }

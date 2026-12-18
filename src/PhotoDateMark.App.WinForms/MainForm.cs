@@ -69,6 +69,7 @@ public sealed class MainForm : Form
         Text = "PhotoDateMark－照片日期時間浮水印（Prototype）";
         Width = _settings.WindowWidth;
         Height = _settings.WindowHeight;
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         MinimumSize = new Size(1100, 700);
         StartPosition = FormStartPosition.CenterScreen;
         if (_settings.WindowLeft is not null && _settings.WindowTop is not null)

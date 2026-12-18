@@ -10,6 +10,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PhotoDateMark.Core;
@@ -198,6 +199,7 @@ public sealed class MainWindow : Window
     public MainWindow(IEnumerable<string>? initialPaths)
     {
         Width = 1280; Height = 800; MinWidth = 1000; MinHeight = 640;
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://PhotoDateMark/Assets/PhotoDateMark.png")));
         _settings = _settingsStore.Load().Settings;
         _languageCode = ResolveLanguage(_settings.Language);
         Width = Math.Max(1000, _settings.WindowWidth);

@@ -18,3 +18,12 @@ test-photos/
 personal-photos/
 
 !.vscode/settings.json
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Release artifacts
+publish/
+*.zip

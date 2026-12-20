@@ -20,10 +20,11 @@ internal sealed class AboutForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 6,
+            RowCount = 7,
             Padding = new Padding(16),
         };
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -43,10 +44,15 @@ internal sealed class AboutForm : Form
         }, 0, 1);
         layout.Controls.Add(new Label
         {
+            Text = $"{UiText.Get("Author", languageCode)}: Dxball",
+            AutoSize = true,
+        }, 0, 2);
+        layout.Controls.Add(new Label
+        {
             Text = UiText.Get("OfflineExplanation", languageCode),
             Dock = DockStyle.Fill,
             AutoSize = false,
-        }, 0, 2);
+        }, 0, 3);
 
         var licenses = new TextBox
         {
@@ -61,7 +67,7 @@ internal sealed class AboutForm : Form
                    ".NET Runtime — MIT License" + Environment.NewLine +
                    "See THIRD-PARTY-NOTICES.txt for details.",
         };
-        layout.Controls.Add(licenses, 0, 3);
+        layout.Controls.Add(licenses, 0, 4);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         buttons.Controls.Add(CreateButton(UiText.Get("OpenSettingsFolder", languageCode), () => OpenFolder(AppDataFolder)));
@@ -71,10 +77,10 @@ internal sealed class AboutForm : Form
                 $"PhotoDateMark {version}{Environment.NewLine}" +
                 $"Windows: {Environment.OSVersion.VersionString}{Environment.NewLine}" +
                 $"Architecture: {RuntimeInformation.ProcessArchitecture}")));
-        layout.Controls.Add(buttons, 0, 4);
+        layout.Controls.Add(buttons, 0, 5);
 
         var close = new Button { Text = UiText.Get("Close", languageCode), AutoSize = true, DialogResult = DialogResult.OK };
-        layout.Controls.Add(close, 0, 5);
+        layout.Controls.Add(close, 0, 6);
         AcceptButton = close;
         Controls.Add(layout);
     }

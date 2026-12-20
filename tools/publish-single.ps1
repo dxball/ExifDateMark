@@ -1,6 +1,11 @@
 # Publish PhotoDateMark as minimal single-file executables (win-x64, self-contained).
 # Output: .Muse\publish\single\PhotoDateMark.exe          (Avalonia, trimmed)
 #         .Muse\publish\single\PhotoDateMark-WinForms.exe (WinForms, untrimmed)
+# Usage: .\tools\publish-single.ps1 [-AvaloniaOnly] [-Version 0.1.0]
+param(
+    [switch]$AvaloniaOnly,
+    [string]$Version
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -13,6 +18,10 @@ $common = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true',
     '-p:EnableCompressionInSingleFile=true',
     '-p:DebugType=none', '-p:DebugSymbols=false',
     '-p:SatelliteResourceLanguages=zh-TW%3Ben%3Bja')
+if ($Version) {
+    $common += @("-p:Version=$Version", "-p:AssemblyVersion=$Version.0",
+        "-p:FileVersion=$Version.0", "-p:InformationalVersion=$Version")
+}
 
 function Publish-One($name, $proj, $extra, $finalName) {
     $tmp = Join-Path $root ".Muse\publish\single-tmp-$name"
@@ -30,4 +39,6 @@ function Publish-One($name, $proj, $extra, $finalName) {
 }
 
 Publish-One 'avalonia' 'src\PhotoDateMark.App.Avalonia\PhotoDateMark.App.Avalonia.csproj' @('-p:PublishTrimmed=true', '-p:TrimMode=full') 'PhotoDateMark.exe'
-Publish-One 'winforms' 'src\PhotoDateMark.App.WinForms\PhotoDateMark.App.WinForms.csproj' @() 'PhotoDateMark-WinForms.exe'
+if (-not $AvaloniaOnly) {
+    Publish-One 'winforms' 'src\PhotoDateMark.App.WinForms\PhotoDateMark.App.WinForms.csproj' @() 'PhotoDateMark-WinForms.exe'
+}

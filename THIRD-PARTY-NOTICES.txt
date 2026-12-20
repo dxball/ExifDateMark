@@ -13,6 +13,10 @@ MetadataExtractor (https://github.com/drewnoakes/metadata-extractor-dotnet)
 Licensed under the Apache License, Version 2.0.
 Copyright (c) Drew Noakes and contributors.
 
+Avalonia (https://github.com/AvaloniaUI/Avalonia)
+Licensed under the MIT License.
+Copyright (c) The AvaloniaUI Project.
+
 .NET Runtime and libraries (https://github.com/dotnet/runtime)
 Licensed under the MIT License.
 Copyright (c) .NET Foundation and contributors.

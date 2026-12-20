@@ -5,8 +5,8 @@
             "console": "internalConsole",
             "cwd": "${workspaceFolder}",
             "env": {
-                "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
-                "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                "DOTNET_CLI_HOME": "${workspaceFolder}\\..\\.dotnet-home",
+                "NUGET_PACKAGES": "${workspaceFolder}\\..\\.nuget\\packages",
                 "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                 "TMP": "${workspaceFolder}\\.Muse\\tmp"
             },
@@ -22,8 +22,8 @@
             "console": "internalConsole",
             "cwd": "${workspaceFolder}",
             "env": {
-                "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
-                "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                "DOTNET_CLI_HOME": "${workspaceFolder}\\..\\.dotnet-home",
+                "NUGET_PACKAGES": "${workspaceFolder}\\..\\.nuget\\packages",
                 "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                 "TMP": "${workspaceFolder}\\.Muse\\tmp"
             },

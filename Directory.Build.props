@@ -6,5 +6,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
     <Version>0.1.0</Version>
+    <Authors>Dxball</Authors>
+    <Company>Dxball</Company>
+    <Product>PhotoDateMark</Product>
+    <Copyright>Copyright © Dxball</Copyright>
   </PropertyGroup>
 </Project>

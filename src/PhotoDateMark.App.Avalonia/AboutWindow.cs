@@ -85,6 +85,7 @@ public sealed class AboutWindow : Window
                     FontWeight = FontWeight.Bold,
                 },
                 new TextBlock { Text = $"{T("Version")} {version}" },
+                new TextBlock { Text = $"{T("Author")}: Dxball" },
                 new TextBlock
                 {
                     Text = T("OfflineExplanation"),

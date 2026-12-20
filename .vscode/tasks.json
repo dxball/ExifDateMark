@@ -16,10 +16,10 @@
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
-                    "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                    "DOTNET_CLI_HOME": "${workspaceFolder}\\..\\.dotnet-home",
                     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
                     "DOTNET_NOLOGO": "1",
-                    "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                    "NUGET_PACKAGES": "${workspaceFolder}\\..\\.nuget\\packages",
                     "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                     "TMP": "${workspaceFolder}\\.Muse\\tmp"
                 }
@@ -40,10 +40,10 @@
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
-                    "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                    "DOTNET_CLI_HOME": "${workspaceFolder}\\..\\.dotnet-home",
                     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
                     "DOTNET_NOLOGO": "1",
-                    "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                    "NUGET_PACKAGES": "${workspaceFolder}\\..\\.nuget\\packages",
                     "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                     "TMP": "${workspaceFolder}\\.Muse\\tmp"
                 }
@@ -64,10 +64,10 @@
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
-                    "DOTNET_CLI_HOME": "D:\\Dxball\\Project\\MuseDev\\.dotnet-home",
+                    "DOTNET_CLI_HOME": "${workspaceFolder}\\..\\.dotnet-home",
                     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
                     "DOTNET_NOLOGO": "1",
-                    "NUGET_PACKAGES": "D:\\Dxball\\Project\\MuseDev\\.nuget\\packages",
+                    "NUGET_PACKAGES": "${workspaceFolder}\\..\\.nuget\\packages",
                     "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                     "TMP": "${workspaceFolder}\\.Muse\\tmp"
                 }

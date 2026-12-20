@@ -1,4 +1,4 @@
-PhotoDateMark third-party notices
+ExifDateMark third-party notices
 ==================================
 
 Magick.NET (https://github.com/dlemstra/Magick.NET)

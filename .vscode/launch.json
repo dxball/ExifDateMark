@@ -10,9 +10,9 @@
                 "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                 "TMP": "${workspaceFolder}\\.Muse\\tmp"
             },
-            "name": "PhotoDateMark Debug",
-            "preLaunchTask": "build PhotoDateMark",
-            "program": "${workspaceFolder}/src/PhotoDateMark.App.WinForms/bin/Debug/net10.0-windows/PhotoDateMark.dll",
+            "name": "ExifDateMark Debug",
+            "preLaunchTask": "build ExifDateMark",
+            "program": "${workspaceFolder}/src/ExifDateMark.App.WinForms/bin/Debug/net10.0-windows/ExifDateMark.dll",
             "request": "launch",
             "stopAtEntry": false,
             "type": "coreclr"
@@ -27,9 +27,9 @@
                 "TEMP": "${workspaceFolder}\\.Muse\\tmp",
                 "TMP": "${workspaceFolder}\\.Muse\\tmp"
             },
-            "name": "PhotoDateMark Avalonia Debug",
-            "preLaunchTask": "build PhotoDateMark Avalonia",
-            "program": "${workspaceFolder}/src/PhotoDateMark.App.Avalonia/bin/Debug/net10.0/PhotoDateMark.dll",
+            "name": "ExifDateMark Avalonia Debug",
+            "preLaunchTask": "build ExifDateMark Avalonia",
+            "program": "${workspaceFolder}/src/ExifDateMark.App.Avalonia/bin/Debug/net10.0/ExifDateMark.dll",
             "request": "launch",
             "stopAtEntry": false,
             "type": "coreclr"

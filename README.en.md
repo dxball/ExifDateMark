@@ -1,13 +1,13 @@
-# PhotoDateMark – Photo Date & Time Watermark
+# ExifDateMark – Photo Date & Time Watermark
 
 [繁體中文](README.md)
 
-![PhotoDateMark](assets/PhotoDateMark.png)
+![ExifDateMark](assets/ExifDateMark.png)
 
-PhotoDateMark is a fully offline Windows tool that reads a photo's EXIF date/time and stamps it at the bottom-right corner. It never connects to the internet or uploads photos; all processing happens locally.
+ExifDateMark is a fully offline Windows tool that reads a photo's EXIF date/time and stamps it at the bottom-right corner. It never connects to the internet or uploads photos; all processing happens locally.
 
 - **Author**: Dxball
-- **Main version**: Avalonia UI (`PhotoDateMark.exe`)
+- **Main version**: Avalonia UI (`ExifDateMark.exe`)
 - **WinForms version**: kept as a development record and reference; no longer the main release
 
 ## System requirements
@@ -31,9 +31,9 @@ PhotoDateMark is a fully offline Windows tool that reads a photo's EXIF date/tim
 
 ## Usage
 
-Run `PhotoDateMark.exe`, add photos or a folder (or drag and drop into the window, or onto the exe), check the preview, then press "▶ Start processing checked photos" at the bottom.
+Run `ExifDateMark.exe`, add photos or a folder (or drag and drop into the window, or onto the exe), check the preview, then press "▶ Start processing checked photos" at the bottom.
 
-Settings live in `%AppData%\PhotoDateMark\settings.json`; processing logs in `%AppData%\PhotoDateMark\logs\`.
+Settings live in `%AppData%\ExifDateMark\settings.json`; processing logs in `%AppData%\ExifDateMark\logs\`. If no new settings exist, they are copied (migrated) from the legacy `%AppData%\PhotoDateMark\settings.json`, which is left untouched.
 
 ## Output file name format
 
@@ -64,16 +64,16 @@ Note `%MM` is month and `%mm` is minute (case matters). For example, format `%da
 Requires the .NET 10 SDK (`global.json` pins 10.0.405 with `rollForward: latestFeature`).
 
 ```powershell
-dotnet restore PhotoDateMark.sln
-dotnet build PhotoDateMark.sln -c Release
-dotnet test tests\PhotoDateMark.Core.Tests\PhotoDateMark.Core.Tests.csproj -c Release
-dotnet run --project src\PhotoDateMark.App.Avalonia -c Release
+dotnet restore ExifDateMark.sln
+dotnet build ExifDateMark.sln -c Release
+dotnet test tests\ExifDateMark.Core.Tests\ExifDateMark.Core.Tests.csproj -c Release
+dotnet run --project src\ExifDateMark.App.Avalonia -c Release
 ```
 
 WinForms version (kept as record):
 
 ```powershell
-dotnet run --project src\PhotoDateMark.App.WinForms -c Release
+dotnet run --project src\ExifDateMark.App.WinForms -c Release
 ```
 
 ## Publish single-file executable
@@ -82,7 +82,7 @@ dotnet run --project src\PhotoDateMark.App.WinForms -c Release
 .\tools\publish-single.ps1
 ```
 
-Outputs to `.Muse\publish\single\`: Avalonia `PhotoDateMark.exe` (trimmed + compressed, about 34 MB) and WinForms `PhotoDateMark-WinForms.exe`. Avalonia only, with an explicit version:
+Outputs to `.Muse\publish\single\`: Avalonia `ExifDateMark.exe` (trimmed + compressed, about 34 MB) and WinForms `ExifDateMark-WinForms.exe`. Avalonia only, with an explicit version:
 
 ```powershell
 .\tools\publish-single.ps1 -AvaloniaOnly -Version 0.1.0
@@ -103,11 +103,11 @@ git push origin v0.1.0
 
 ```text
 src/
-  PhotoDateMark.Core/            Platform-independent rules, models, settings, file name format
-  PhotoDateMark.Imaging.Magick/  Magick.NET image processing
-  PhotoDateMark.App.Avalonia/    Main UI (Avalonia)
-  PhotoDateMark.App.WinForms/    WinForms UI (kept as record)
-tests/PhotoDateMark.Core.Tests/  xUnit tests
+  ExifDateMark.Core/            Platform-independent rules, models, settings, file name format
+  ExifDateMark.Imaging.Magick/  Magick.NET image processing
+  ExifDateMark.App.Avalonia/    Main UI (Avalonia)
+  ExifDateMark.App.WinForms/    WinForms UI (kept as record)
+tests/ExifDateMark.Core.Tests/  xUnit tests
 tools/publish-single.ps1         Single-file publish script
 assets/                          App icon
 ```

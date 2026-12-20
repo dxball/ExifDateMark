@@ -4,7 +4,7 @@ EXIF
 HEIC
 HEIF
 Magick
-PhotoDateMark
+ExifDateMark
 Pjpeg
 Segoe
 timestamped
@@ -13,3 +13,4 @@ WinForms
 xUnit
 HHmmss
 yyyyMMdd
+PhotoDateMark

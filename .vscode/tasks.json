@@ -3,7 +3,7 @@
         {
             "args": [
                 "build",
-                "${workspaceFolder}/src/PhotoDateMark.App.WinForms/PhotoDateMark.App.WinForms.csproj",
+                "${workspaceFolder}/src/ExifDateMark.App.WinForms/ExifDateMark.App.WinForms.csproj",
                 "--configuration",
                 "Debug"
             ],
@@ -12,7 +12,7 @@
                 "isDefault": true,
                 "kind": "build"
             },
-            "label": "build PhotoDateMark",
+            "label": "build ExifDateMark",
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
@@ -30,13 +30,13 @@
         {
             "args": [
                 "build",
-                "${workspaceFolder}/src/PhotoDateMark.App.Avalonia/PhotoDateMark.App.Avalonia.csproj",
+                "${workspaceFolder}/src/ExifDateMark.App.Avalonia/ExifDateMark.App.Avalonia.csproj",
                 "--configuration",
                 "Debug"
             ],
             "command": "dotnet",
             "group": "build",
-            "label": "build PhotoDateMark Avalonia",
+            "label": "build ExifDateMark Avalonia",
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {
@@ -54,13 +54,13 @@
         {
             "args": [
                 "test",
-                "${workspaceFolder}/tests/PhotoDateMark.Core.Tests/PhotoDateMark.Core.Tests.csproj",
+                "${workspaceFolder}/tests/ExifDateMark.Core.Tests/ExifDateMark.Core.Tests.csproj",
                 "--configuration",
                 "Debug"
             ],
             "command": "dotnet",
             "group": "test",
-            "label": "test PhotoDateMark",
+            "label": "test ExifDateMark",
             "options": {
                 "cwd": "${workspaceFolder}",
                 "env": {

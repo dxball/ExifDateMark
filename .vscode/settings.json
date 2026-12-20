@@ -1,6 +1,6 @@
 {
     "csharp.debug.justMyCode": true,
-    "dotnet.defaultSolution": "PhotoDateMark.sln",
+    "dotnet.defaultSolution": "ExifDateMark.sln",
     "editor.tabSize": 4,
     "files.associations": {
         "*.axaml": "xml"

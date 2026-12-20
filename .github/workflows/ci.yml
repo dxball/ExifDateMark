@@ -22,10 +22,10 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Restore
-        run: dotnet restore PhotoDateMark.sln
+        run: dotnet restore ExifDateMark.sln
 
       - name: Build
-        run: dotnet build PhotoDateMark.sln --configuration Release --no-restore
+        run: dotnet build ExifDateMark.sln --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test tests/PhotoDateMark.Core.Tests/PhotoDateMark.Core.Tests.csproj --configuration Release --no-build
+        run: dotnet test tests/ExifDateMark.Core.Tests/ExifDateMark.Core.Tests.csproj --configuration Release --no-build

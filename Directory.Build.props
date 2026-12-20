@@ -8,7 +8,7 @@
     <Version>0.1.0</Version>
     <Authors>Dxball</Authors>
     <Company>Dxball</Company>
-    <Product>PhotoDateMark</Product>
+    <Product>ExifDateMark</Product>
     <Copyright>Copyright © Dxball</Copyright>
   </PropertyGroup>
 </Project>

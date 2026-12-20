@@ -31,13 +31,13 @@ jobs:
           Write-Host "Version: $version"
 
       - name: Restore
-        run: dotnet restore PhotoDateMark.sln
+        run: dotnet restore ExifDateMark.sln
 
       - name: Build
-        run: dotnet build PhotoDateMark.sln --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+        run: dotnet build ExifDateMark.sln --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }}
 
       - name: Test
-        run: dotnet test tests/PhotoDateMark.Core.Tests/PhotoDateMark.Core.Tests.csproj --configuration Release --no-build
+        run: dotnet test tests/ExifDateMark.Core.Tests/ExifDateMark.Core.Tests.csproj --configuration Release --no-build
 
       - name: Publish Avalonia single-file
         shell: pwsh
@@ -47,12 +47,12 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ steps.version.outputs.version }}"
-          $zip = "PhotoDateMark-$version-win-x64.zip"
-          Compress-Archive -Path ".Muse\publish\single\PhotoDateMark.exe", "README.md", "README.en.md", "THIRD-PARTY-NOTICES.txt" -DestinationPath $zip -Force
+          $zip = "ExifDateMark-$version-win-x64.zip"
+          Compress-Archive -Path ".Muse\publish\single\ExifDateMark.exe", "README.md", "README.en.md", "THIRD-PARTY-NOTICES.txt" -DestinationPath $zip -Force
           Get-Item $zip | Select-Object Name, Length
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: PhotoDateMark-${{ steps.version.outputs.version }}-win-x64.zip
+          files: ExifDateMark-${{ steps.version.outputs.version }}-win-x64.zip

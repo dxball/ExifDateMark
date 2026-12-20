@@ -1,13 +1,13 @@
-# PhotoDateMark－照片日期時間浮水印
+# ExifDateMark－照片日期時間浮水印
 
 [English](README.en.md)
 
-![PhotoDateMark](assets/PhotoDateMark.png)
+![ExifDateMark](assets/ExifDateMark.png)
 
-PhotoDateMark 是完全離線的 Windows 工具：讀取照片的 EXIF 日期時間，在照片右下角加上日期時間浮水印。不連網、不上傳照片，處理都在本機完成。
+ExifDateMark 是完全離線的 Windows 工具：讀取照片的 EXIF 日期時間，在照片右下角加上日期時間浮水印。不連網、不上傳照片，處理都在本機完成。
 
 - **作者**：Dxball
-- **主要版本**：Avalonia UI（`PhotoDateMark.exe`）
+- **主要版本**：Avalonia UI（`ExifDateMark.exe`）
 - **WinForms 版**：保留作為開發記錄與對照，不再是主要發佈版本
 
 ## 系統需求
@@ -31,9 +31,9 @@ PhotoDateMark 是完全離線的 Windows 工具：讀取照片的 EXIF 日期時
 
 ## 使用方式
 
-執行 `PhotoDateMark.exe`，加入照片或資料夾（或直接拖放進視窗、拖到 exe 上），確認預覽後按底部「▶ 開始處理勾選照片」。
+執行 `ExifDateMark.exe`，加入照片或資料夾（或直接拖放進視窗、拖到 exe 上），確認預覽後按底部「▶ 開始處理勾選照片」。
 
-設定儲存在 `%AppData%\PhotoDateMark\settings.json`，處理記錄在 `%AppData%\PhotoDateMark\logs\`。
+設定儲存在 `%AppData%\ExifDateMark\settings.json`，處理記錄在 `%AppData%\ExifDateMark\logs\`。若新設定不存在，會自動從舊版 `%AppData%\PhotoDateMark\settings.json` 複製遷移（舊檔保留不刪）。
 
 ## 輸出檔名格式
 
@@ -64,16 +64,16 @@ PhotoDateMark 是完全離線的 Windows 工具：讀取照片的 EXIF 日期時
 需求：.NET 10 SDK（`global.json` 指定 10.0.405，`rollForward: latestFeature`）。
 
 ```powershell
-dotnet restore PhotoDateMark.sln
-dotnet build PhotoDateMark.sln -c Release
-dotnet test tests\PhotoDateMark.Core.Tests\PhotoDateMark.Core.Tests.csproj -c Release
-dotnet run --project src\PhotoDateMark.App.Avalonia -c Release
+dotnet restore ExifDateMark.sln
+dotnet build ExifDateMark.sln -c Release
+dotnet test tests\ExifDateMark.Core.Tests\ExifDateMark.Core.Tests.csproj -c Release
+dotnet run --project src\ExifDateMark.App.Avalonia -c Release
 ```
 
 WinForms 版（記錄用途）：
 
 ```powershell
-dotnet run --project src\PhotoDateMark.App.WinForms -c Release
+dotnet run --project src\ExifDateMark.App.WinForms -c Release
 ```
 
 ## 打包單一執行檔
@@ -82,7 +82,7 @@ dotnet run --project src\PhotoDateMark.App.WinForms -c Release
 .\tools\publish-single.ps1
 ```
 
-輸出到 `.Muse\publish\single\`：Avalonia 版 `PhotoDateMark.exe`（trimming + 壓縮，約 34 MB）與 WinForms 版 `PhotoDateMark-WinForms.exe`。只打包 Avalonia 版並指定版本：
+輸出到 `.Muse\publish\single\`：Avalonia 版 `ExifDateMark.exe`（trimming + 壓縮，約 34 MB）與 WinForms 版 `ExifDateMark-WinForms.exe`。只打包 Avalonia 版並指定版本：
 
 ```powershell
 .\tools\publish-single.ps1 -AvaloniaOnly -Version 0.1.0
@@ -103,11 +103,11 @@ git push origin v0.1.0
 
 ```text
 src/
-  PhotoDateMark.Core/            平台無關的規則、模型、設定、檔名格式
-  PhotoDateMark.Imaging.Magick/  Magick.NET 影像處理
-  PhotoDateMark.App.Avalonia/    主要 UI（Avalonia）
-  PhotoDateMark.App.WinForms/    WinForms UI（保留記錄）
-tests/PhotoDateMark.Core.Tests/  xUnit 測試
+  ExifDateMark.Core/            平台無關的規則、模型、設定、檔名格式
+  ExifDateMark.Imaging.Magick/  Magick.NET 影像處理
+  ExifDateMark.App.Avalonia/    主要 UI（Avalonia）
+  ExifDateMark.App.WinForms/    WinForms UI（保留記錄）
+tests/ExifDateMark.Core.Tests/  xUnit 測試
 tools/publish-single.ps1         單一執行檔打包腳本
 assets/                          app icon
 ```

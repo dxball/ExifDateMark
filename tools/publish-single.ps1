@@ -1,6 +1,6 @@
-# Publish PhotoDateMark as minimal single-file executables (win-x64, self-contained).
-# Output: .Muse\publish\single\PhotoDateMark.exe          (Avalonia, trimmed)
-#         .Muse\publish\single\PhotoDateMark-WinForms.exe (WinForms, untrimmed)
+# Publish ExifDateMark as minimal single-file executables (win-x64, self-contained).
+# Output: .Muse\publish\single\ExifDateMark.exe          (Avalonia, trimmed)
+#         .Muse\publish\single\ExifDateMark-WinForms.exe (WinForms, untrimmed)
 # Usage: .\tools\publish-single.ps1 [-AvaloniaOnly] [-Version 0.1.0]
 param(
     [switch]$AvaloniaOnly,
@@ -38,7 +38,7 @@ function Publish-One($name, $proj, $extra, $finalName) {
     Write-Host "$finalName $($final.Length) bytes"
 }
 
-Publish-One 'avalonia' 'src\PhotoDateMark.App.Avalonia\PhotoDateMark.App.Avalonia.csproj' @('-p:PublishTrimmed=true', '-p:TrimMode=full') 'PhotoDateMark.exe'
+Publish-One 'avalonia' 'src\ExifDateMark.App.Avalonia\ExifDateMark.App.Avalonia.csproj' @('-p:PublishTrimmed=true', '-p:TrimMode=full') 'ExifDateMark.exe'
 if (-not $AvaloniaOnly) {
-    Publish-One 'winforms' 'src\PhotoDateMark.App.WinForms\PhotoDateMark.App.WinForms.csproj' @() 'PhotoDateMark-WinForms.exe'
+    Publish-One 'winforms' 'src\ExifDateMark.App.WinForms\ExifDateMark.App.WinForms.csproj' @() 'ExifDateMark-WinForms.exe'
 }

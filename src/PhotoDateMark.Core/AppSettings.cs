@@ -3,6 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace PhotoDateMark.Core;
 
+/// <summary>UI theme choice; System follows the operating system.</summary>
+public enum ThemePreference
+{
+    System,
+    Dark,
+    Light,
+}
+
 public sealed record AppSettings
 {
     public int Version { get; init; } = 1;
@@ -21,6 +29,9 @@ public sealed record AppSettings
     public bool RemoveGps { get; init; } = true;
     public bool IncludeSubfolders { get; init; }
     public string Language { get; init; } = "FollowWindows";
+    // Missing in settings files written before theme selection; the
+    // initializer supplies the follow-system default.
+    public ThemePreference ThemePreference { get; init; } = ThemePreference.System;
     public bool IncludeShadow { get; init; } = true;
     public double OutlineWidthPercent { get; init; } = 4.5;
     public bool SetOutputFileTimeToExifTime { get; init; }
@@ -57,6 +68,7 @@ public sealed record AppSettings
             WindowWidth = Math.Max(1100, WindowWidth),
             WindowHeight = Math.Max(700, WindowHeight),
             Language = Language switch { "TraditionalChinese" => "zh-TW", "English" => "en-US", "zh-TW" or "en-US" or "ja-JP" => Language, _ => "FollowWindows" },
+            ThemePreference = Enum.IsDefined(ThemePreference) ? ThemePreference : ThemePreference.System,
             OutlineWidthPercent = double.IsFinite(OutlineWidthPercent) ? Math.Clamp(OutlineWidthPercent, 0, 12) : 4.5,
             ListColumnWidths = (ListColumnWidths ?? []).Select(width => Math.Clamp(width, 40, 600)).ToArray(),
             SplitterRatio = double.IsFinite(SplitterRatio) ? Math.Clamp(SplitterRatio, 0.3, 0.75) : 0.58,
@@ -161,7 +173,7 @@ public sealed class SettingsStore
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     WriteIndented = true,
-    Converters = [typeof(JsonStringEnumConverter<OutputFormat>), typeof(JsonStringEnumConverter<OutputLocationMode>)])]
+    Converters = [typeof(JsonStringEnumConverter<OutputFormat>), typeof(JsonStringEnumConverter<OutputLocationMode>), typeof(JsonStringEnumConverter<ThemePreference>)])]
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext
 {

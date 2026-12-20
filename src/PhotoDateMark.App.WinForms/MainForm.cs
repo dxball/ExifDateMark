@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.Win32;
 using PhotoDateMark.Core;
 using PhotoDateMark.Imaging.Magick;
 
@@ -13,12 +14,15 @@ public sealed class MainForm : Form
     private readonly List<ListViewItem> _items = [];
     private readonly ComboBox _filter = new();
     private readonly ComboBox _language = new();
+    private readonly ComboBox _theme = new();
     private readonly Label _counts = new();
     private int _sortColumn = -1;
     private bool _sortAscending = true;
     private readonly PreviewControl _preview = new();
     private readonly Label _zoomLabel = new();
     private readonly SplitContainer _mainSplit = new();
+    private TableLayoutPanel? _settingsPanel;
+    private TableLayoutPanel? _actionsPanel;
     private Image? _previewWatermarkImage;
     private Image? _previewOriginalImage;
     private string? _previewPath;
@@ -68,11 +72,69 @@ public sealed class MainForm : Form
     private bool _loadingSettings;
     private CancellationTokenSource? _processingCancellation;
     private string? _customOutputFolder;
+    private ThemePalette _palette;
+
+    // Explicit surface layers so the app never renders half-dark:
+    // elevated = lighter in dark mode (Apple HIG), tonal containers
+    // (Material 3), semantic colors (Fluent). Text >= 4.5:1,
+    // boundaries >= 3:1 in both themes.
+    private sealed record ThemePalette(
+        bool IsDark, Color Window, Color Card, Color Input, Color Button,
+        Color Border, Color Text, Color SecondaryText, Color Accent,
+        Color OnAccent, Color DisabledBackground, Color DisabledText)
+    {
+        public static ThemePalette For(ThemePreference preference)
+        {
+            // --theme screenshot override wins over the saved preference
+            // and is never written back to settings.
+            var forced = Environment.GetEnvironmentVariable("PHOTODATEMARK_THEME");
+            var dark = forced?.ToLowerInvariant() switch
+            {
+                "dark" => true,
+                "light" => false,
+                _ => preference switch
+                {
+                    ThemePreference.Dark => true,
+                    ThemePreference.Light => false,
+                    _ => IsSystemDark(),
+                },
+            };
+            return dark
+                ? new(true,
+                    Color.FromArgb(0x1E, 0x1E, 0x1E), Color.FromArgb(0x2B, 0x2B, 0x2B),
+                    Color.FromArgb(0x33, 0x33, 0x33), Color.FromArgb(0x33, 0x33, 0x33),
+                    Color.FromArgb(0x80, 0x80, 0x80), Color.White,
+                    Color.FromArgb(0xC8, 0xC8, 0xC8), Color.FromArgb(0x4C, 0xC2, 0xFF),
+                    Color.Black, Color.FromArgb(0x3A, 0x3A, 0x3A),
+                    Color.FromArgb(0xC8, 0xC8, 0xC8))
+                : new(false,
+                    Color.FromArgb(0xF3, 0xF3, 0xF3), Color.White, Color.White,
+                    Color.White, Color.FromArgb(0x87, 0x87, 0x87),
+                    Color.FromArgb(0x1B, 0x1B, 0x1B), Color.FromArgb(0x59, 0x59, 0x59),
+                    Color.FromArgb(0x0F, 0x6C, 0xBD), Color.White,
+                    Color.FromArgb(0xE0, 0xE0, 0xE0), Color.FromArgb(0x59, 0x59, 0x59));
+        }
+
+        private static bool IsSystemDark()
+        {
+            try
+            {
+                using var key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                return key?.GetValue("AppsUseLightTheme") is int light && light == 0;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
 
     public MainForm(IEnumerable<string>? initialPaths = null)
     {
         var loadResult = _settingsStore.Load();
         _settings = loadResult.Settings;
+        _palette = ThemePalette.For(_settings.ThemePreference);
         _colors = _settings.Colors;
         _customOutputFolder = _settings.CustomOutputFolder;
 
@@ -135,12 +197,14 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3,
-            Padding = new Padding(10),
+            RowCount = 5,
+            Padding = new Padding(16, 12, 16, 12),
         };
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 216));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 60));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         Controls.Add(root);
 
         _mainSplit.Dock = DockStyle.Fill;
@@ -153,45 +217,58 @@ public sealed class MainForm : Form
         var left = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            RowCount = 3,
+            RowCount = 4,
             ColumnCount = 1,
+            Margin = new Padding(0, 0, 8, 0),
         };
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         _mainSplit.Panel1.Controls.Add(left);
 
         var toolbar = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
-            WrapContents = false,
+            WrapContents = true,
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, 8),
         };
         toolbar.Controls.Add(CreateButton("加入照片", async (_, _) => await AddFilesAsync()));
         toolbar.Controls.Add(CreateButton("加入資料夾", async (_, _) => await AddFolderAsync()));
-        toolbar.Controls.Add(CreateButton("移除選取", (_, _) => RemoveSelected()));
-        toolbar.Controls.Add(CreateButton("清除清單", (_, _) => ClearList()));
         _includeSubfolders.Text = "包含子資料夾";
         _includeSubfolders.Checked = _settings.IncludeSubfolders;
         _includeSubfolders.CheckedChanged += (_, _) => SaveCurrentSettings();
         _includeSubfolders.AutoSize = true;
-        _includeSubfolders.Margin = new Padding(12, 8, 0, 0);
+        _includeSubfolders.Margin = new Padding(0, 8, 8, 0);
         toolbar.Controls.Add(_includeSubfolders);
+        toolbar.Controls.Add(CreateButton("移除選取", (_, _) => RemoveSelected()));
+        toolbar.Controls.Add(CreateButton("清除清單", (_, _) => ClearList()));
         left.Controls.Add(toolbar, 0, 0);
 
-        var listTools = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var listTools = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, WrapContents = true, AutoSize = true,
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        listTools.Controls.Add(new Label
+        {
+            Text = "篩選", AutoSize = true, Margin = new Padding(0, 8, 8, 0),
+        });
         _filter.DropDownStyle = ComboBoxStyle.DropDownList;
         _filter.Items.AddRange(["全部", "可處理", "已完成", "已跳過", "失敗"]);
         _filter.SelectedIndex = 0;
-        _filter.Width = 110;
+        _filter.Width = 120;
+        _filter.Margin = new Padding(0, 4, 16, 0);
         _filter.SelectedIndexChanged += (_, _) => RefreshList();
         listTools.Controls.Add(_filter);
         listTools.Controls.Add(CreateButton("全選可處理", (_, _) => SetChecked(item => ((PhotoScanResult)item.Tag!).CanProcess)));
         listTools.Controls.Add(CreateButton("全部取消", (_, _) => SetChecked(_ => false)));
         listTools.Controls.Add(CreateButton("反選", (_, _) => SetChecked(item => !item.Checked && ((PhotoScanResult)item.Tag!).CanProcess)));
-        _counts.AutoSize = true;
-        _counts.Margin = new Padding(12, 8, 0, 0);
-        listTools.Controls.Add(_counts);
         left.Controls.Add(listTools, 0, 1);
+        _counts.AutoSize = true;
+        _counts.ForeColor = SystemColors.GrayText;
+        _counts.Margin = new Padding(0, 6, 0, 0);
 
         _list.Dock = DockStyle.Fill;
         _list.View = View.Details;
@@ -225,36 +302,90 @@ public sealed class MainForm : Form
             }
         };
         _list.ContextMenuStrip = CreateListContextMenu();
+        _list.DrawColumnHeader += (_, e) =>
+        {
+            using var background = new SolidBrush(_palette.Card);
+            e.Graphics.FillRectangle(background, e.Bounds);
+            using var border = new Pen(_palette.Border);
+            e.Graphics.DrawRectangle(
+                border, e.Bounds.X, e.Bounds.Y, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            TextRenderer.DrawText(
+                e.Graphics, e.Header?.Text ?? string.Empty, _list.Font,
+                Rectangle.Inflate(e.Bounds, -6, 0), _palette.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                    | TextFormatFlags.EndEllipsis);
+        };
+        _list.DrawItem += (_, _) => { };
+        _list.DrawSubItem += (_, e) =>
+        {
+            var selected = e.Item?.Selected == true;
+            using var background = new SolidBrush(
+                selected ? _palette.Accent : _palette.Input);
+            e.Graphics.FillRectangle(background, e.Bounds);
+            var textBounds = e.Bounds;
+            if (e.ColumnIndex == 0)
+            {
+                var checkSize = CheckBoxRenderer.GetGlyphSize(
+                    e.Graphics, System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal);
+                CheckBoxRenderer.DrawCheckBox(
+                    e.Graphics,
+                    new Point(
+                        e.Bounds.X + 4,
+                        e.Bounds.Y + Math.Max(0, (e.Bounds.Height - checkSize.Height) / 2)),
+                    e.Item?.Checked == true
+                        ? System.Windows.Forms.VisualStyles.CheckBoxState.CheckedNormal
+                        : System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedNormal);
+                textBounds = new Rectangle(
+                    e.Bounds.X + checkSize.Width + 8, e.Bounds.Y,
+                    Math.Max(0, e.Bounds.Width - checkSize.Width - 12), e.Bounds.Height);
+            }
+            TextRenderer.DrawText(
+                e.Graphics, e.SubItem?.Text ?? string.Empty, _list.Font, textBounds,
+                selected ? _palette.OnAccent : _palette.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                    | TextFormatFlags.EndEllipsis);
+        };
         left.Controls.Add(_list, 0, 2);
+        left.Controls.Add(_counts, 0, 3);
 
         var right = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            RowCount = 3,
+            RowCount = 2,
             ColumnCount = 1,
-            Padding = new Padding(10, 0, 0, 0),
+            Margin = new Padding(8, 0, 0, 0),
         };
-        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _mainSplit.Panel2.Controls.Add(right);
 
-        var previewToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var previewToolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, WrapContents = true, AutoSize = true,
+            Margin = new Padding(0, 0, 0, 8),
+        };
         var fitButton = CreateButton("符合視窗", (_, _) => _preview.Fit());
         var watermarkButton = CreateButton("檢視浮水印", (_, _) => _preview.ViewWatermark());
-        var originalButton = new Button { Text = "按住原圖對照", AutoSize = true };
+        var originalButton = new Button
+        {
+            Text = "按住原圖對照", AutoSize = true,
+            Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 0, 8, 0),
+            MinimumSize = new Size(0, 32),
+        };
         originalButton.MouseDown += (_, _) => { _preview.ShowOriginal = true; _preview.RefreshImage(); };
         originalButton.MouseUp += (_, _) => { _preview.ShowOriginal = false; _preview.RefreshImage(); };
         originalButton.MouseLeave += (_, _) => { _preview.ShowOriginal = false; _preview.RefreshImage(); };
         _zoomLabel.Text = "100%";
         _zoomLabel.AutoSize = true;
-        _zoomLabel.Margin = new Padding(12, 8, 0, 0);
+        _zoomLabel.Width = 48;
+        _zoomLabel.TextAlign = ContentAlignment.MiddleCenter;
+        _zoomLabel.Margin = new Padding(8, 8, 8, 0);
         _preview.ZoomChanged += (_, scale) => _zoomLabel.Text = $"{scale:P0}";
         previewToolbar.Controls.Add(fitButton);
         previewToolbar.Controls.Add(watermarkButton);
         previewToolbar.Controls.Add(originalButton);
         previewToolbar.Controls.Add(_zoomLabel);
-        var languageLabel = new Label { Text = "語言", AutoSize = true, Margin = new Padding(16, 8, 0, 0) };
+        var languageLabel = new Label { Text = "語言", AutoSize = true, Margin = new Padding(0, 8, 8, 0) };
         _language.DropDownStyle = ComboBoxStyle.DropDownList;
         _language.Items.AddRange(["跟隨 Windows", "繁體中文（台灣） [zh-TW]", "English [en-US]", "日本語 [ja-JP]"]);
         _language.SelectedIndex = _settings.Language switch
@@ -264,40 +395,62 @@ public sealed class MainForm : Form
             "ja-JP" => 3,
             _ => 0,
         };
-        _language.Width = 150;
+        _language.Width = 170;
+        _language.Margin = new Padding(0, 4, 8, 0);
         _language.SelectedIndexChanged += (_, _) =>
         {
             SaveCurrentSettings();
             ApplyLanguage();
         };
-        previewToolbar.Controls.Add(languageLabel);
-        previewToolbar.Controls.Add(_language);
-        previewToolbar.Controls.Add(CreateButton("關於", (_, _) =>
+        var themeLabel = new Label { Text = "主題", AutoSize = true, Margin = new Padding(0, 8, 8, 0) };
+        _theme.DropDownStyle = ComboBoxStyle.DropDownList;
+        _theme.Items.AddRange(["跟隨系統", "深色", "淺色"]);
+        _theme.SelectedIndex = (int)_settings.ThemePreference;
+        _theme.Width = 110;
+        _theme.Margin = new Padding(0, 4, 8, 0);
+        _theme.SelectedIndexChanged += (_, _) =>
+        {
+            if (_loadingSettings || _theme.SelectedIndex < 0) return;
+            _palette = ThemePalette.For((ThemePreference)_theme.SelectedIndex);
+            ApplyTheme();
+            _list.Invalidate();
+            Invalidate(true);
+            SaveCurrentSettings();
+        };
+        var aboutButton = CreateButton("關於", (_, _) =>
         {
             using var about = new AboutForm(CurrentLanguageCode);
             about.ShowDialog(this);
-        }));
+        });
         right.Controls.Add(previewToolbar, 0, 0);
 
         _preview.Dock = DockStyle.Fill;
         right.Controls.Add(_preview, 0, 1);
 
+        // Three titled cards (Gestalt common region), 16px between cards,
+        // shared 112px label column, 12px label-to-control, 32px rows.
         var settings = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 2,
-            RowCount = 11,
-            AutoScroll = true,
-            Padding = new Padding(0, 10, 0, 0),
+            ColumnCount = 3,
+            RowCount = 1,
+            Margin = new Padding(0, 12, 0, 0),
         };
-        for (var row = 0; row < 10; row++)
-        {
-            settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        }
-        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
-        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
-        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        right.Controls.Add(settings, 0, 2);
+        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        _settingsPanel = settings;
+        var (watermarkCard, watermarkSettings) =
+            CreateSection("浮水印樣式", [32, 20, 32, 32]);
+        var (outputCard, outputSettings) =
+            CreateSection("輸出", [32, 32, 32, 20, 32, 20]);
+        var (advancedCard, advancedSettings) =
+            CreateSection("進階與隱私", [32, 32, 32, 72]);
+        advancedCard.Margin = new Padding(0);
+        settings.Controls.Add(watermarkCard, 0, 0);
+        settings.Controls.Add(outputCard, 1, 0);
+        settings.Controls.Add(advancedCard, 2, 0);
+        root.Controls.Add(settings, 0, 1);
 
         _loadingSettings = true;
         _colorPreset.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -314,44 +467,76 @@ public sealed class MainForm : Form
                 await UpdatePreviewAsync();
             }
         };
-        AddSetting(settings, 0, "浮水印顏色", _colorPreset);
+        AddSetting(watermarkSettings, 0, "浮水印顏色", _colorPreset);
 
-        var customColors = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        var customColors = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0),
+        };
+        customColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
+        customColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        customColors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         _textColorButton.AutoSize = true;
         _shadowColorButton.AutoSize = true;
         _outlineColorButton.AutoSize = true;
         _textColorButton.Click += async (_, _) => await ChooseColorAsync(0);
         _shadowColorButton.Click += async (_, _) => await ChooseColorAsync(1);
         _outlineColorButton.Click += async (_, _) => await ChooseColorAsync(2);
-        customColors.Controls.Add(_textColorButton);
-        customColors.Controls.Add(_shadowColorButton);
-        customColors.Controls.Add(_outlineColorButton);
+        foreach (var colorButton in new[] { _textColorButton, _shadowColorButton, _outlineColorButton })
+        {
+            colorButton.Padding = new Padding(6, 4, 6, 4);
+            colorButton.Margin = new Padding(0, 0, 6, 0);
+            colorButton.MinimumSize = new Size(0, 32);
+        }
+        _outlineColorButton.Margin = new Padding(0);
+        foreach (var colorButton in new[] { _textColorButton, _shadowColorButton, _outlineColorButton })
+        {
+            colorButton.AutoSize = false;
+            colorButton.Dock = DockStyle.Fill;
+            colorButton.TextAlign = ContentAlignment.MiddleCenter;
+            colorButton.Padding = Padding.Empty;
+            colorButton.MinimumSize = new Size(0, 28);
+            colorButton.Font = new Font(Font.FontFamily, 8.5f);
+            if (colorButton != _outlineColorButton)
+                colorButton.Margin = new Padding(0, 0, 4, 0);
+        }
+        customColors.Controls.Add(_textColorButton, 0, 0);
+        customColors.Controls.Add(_shadowColorButton, 1, 0);
+        customColors.Controls.Add(_outlineColorButton, 2, 0);
         _includeShadow.Text = "陰影";
         _includeShadow.Checked = _settings.IncludeShadow;
         _includeShadow.AutoSize = true;
-        _includeShadow.Margin = new Padding(12, 8, 0, 0);
+        _includeShadow.Margin = new Padding(0, 8, 16, 0);
         _includeShadow.CheckedChanged += async (_, _) =>
         {
             SaveCurrentSettings();
             await UpdatePreviewAsync();
         };
-        customColors.Controls.Add(_includeShadow);
-        var outlineLabel = new Label { Text = "外框 %", AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
+        var shadowOutline = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+        shadowOutline.Controls.Add(_includeShadow);
+        var outlineLabel = new Label { Text = "外框 %", AutoSize = true, Margin = new Padding(0, 8, 8, 0) };
         _outlineWidth.Minimum = 0;
         _outlineWidth.Maximum = 12;
         _outlineWidth.DecimalPlaces = 1;
         _outlineWidth.Increment = 0.5m;
         _outlineWidth.Value = (decimal)Math.Clamp(_settings.OutlineWidthPercent, 0, 12);
-        _outlineWidth.Width = 60;
+        _outlineWidth.Width = 72;
+        _outlineWidth.Margin = new Padding(0, 4, 0, 0);
         _outlineWidth.ValueChanged += async (_, _) =>
         {
             SaveCurrentSettings();
             await UpdatePreviewAsync();
         };
-        customColors.Controls.Add(outlineLabel);
-        customColors.Controls.Add(_outlineWidth);
+        shadowOutline.Controls.Add(outlineLabel);
+        shadowOutline.Controls.Add(_outlineWidth);
         UpdateColorButtons();
-        AddSetting(settings, 1, "自訂顏色", customColors);
+        AddSettingSpan(watermarkSettings, 1, new Label
+        {
+            Text = "自訂顏色", Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.BottomLeft, Margin = new Padding(0),
+        });
+        AddSettingSpan(watermarkSettings, 2, customColors);
+        AddSettingSpan(watermarkSettings, 3, shadowOutline);
 
         _outputFormat.DropDownStyle = ComboBoxStyle.DropDownList;
         _outputFormat.Items.AddRange(["保持原格式", "JPG", "PNG"]);
@@ -361,7 +546,7 @@ public sealed class MainForm : Form
             SaveCurrentSettings();
             UpdateFileNamePreview();
         };
-        AddSetting(settings, 2, "輸出格式", _outputFormat);
+        AddSetting(outputSettings, 0, "輸出格式", _outputFormat);
 
         _outputLocation.DropDownStyle = ComboBoxStyle.DropDownList;
         _outputLocation.Items.AddRange(["原資料夾", "timestamped 子資料夾", "自選資料夾"]);
@@ -383,32 +568,32 @@ public sealed class MainForm : Form
             }
             SaveCurrentSettings();
         };
-        AddSetting(settings, 3, "輸出位置", _outputLocation);
+        AddSetting(outputSettings, 1, "輸出位置", _outputLocation);
 
         _quality.Minimum = 70;
         _quality.Maximum = 100;
         _quality.Value = Math.Clamp(_settings.Quality, 70, 100);
         _quality.ValueChanged += (_, _) => SaveCurrentSettings();
-        AddSetting(settings, 4, "品質", _quality);
+        AddSetting(outputSettings, 2, "品質", _quality);
 
         _preserveExif.Text = "保留 EXIF";
         _preserveExif.Checked = _settings.PreserveExif;
         _preserveExif.AutoSize = true;
         _preserveExif.CheckedChanged += (_, _) => { _removeGps.Enabled = _preserveExif.Checked; SaveCurrentSettings(); };
-        AddSetting(settings, 5, string.Empty, _preserveExif);
+        AddSettingSpan(advancedSettings, 0, _preserveExif);
 
         _removeGps.Text = "移除 GPS";
         _removeGps.Checked = _settings.RemoveGps;
         _removeGps.Enabled = _preserveExif.Checked;
         _removeGps.CheckedChanged += (_, _) => SaveCurrentSettings();
         _removeGps.AutoSize = true;
-        AddSetting(settings, 6, string.Empty, _removeGps);
+        AddSettingSpan(advancedSettings, 1, _removeGps);
 
         _setOutputFileTime.Text = "輸出檔案時間設為拍攝時間";
         _setOutputFileTime.Checked = _settings.SetOutputFileTimeToExifTime;
         _setOutputFileTime.AutoSize = true;
         _setOutputFileTime.CheckedChanged += (_, _) => SaveCurrentSettings();
-        AddSetting(settings, 7, string.Empty, _setOutputFileTime);
+        AddSettingSpan(advancedSettings, 2, _setOutputFileTime);
 
         _fileNameFormat.Text = _settings.OutputFileNameFormat;
         _fileNameFormat.TextChanged += (_, _) =>
@@ -426,31 +611,33 @@ public sealed class MainForm : Form
         {
             Text = "輸出檔名格式",
             AutoSize = true,
-            Margin = new Padding(0, 8, 0, 0),
+            Margin = new Padding(0, 2, 0, 0),
         });
         _fileNameFormatInfo.Text = "ⓘ";
         _fileNameFormatInfo.AutoSize = true;
         _fileNameFormatInfo.Font = new Font("Segoe UI Symbol", 12F);
         _fileNameFormatInfo.ForeColor = SystemColors.HotTrack;
         _fileNameFormatInfo.Cursor = Cursors.Help;
-        _fileNameFormatInfo.Margin = new Padding(4, 4, 0, 0);
+        _fileNameFormatInfo.Margin = new Padding(4, 0, 0, 0);
         fileNameFormatLabel.Controls.Add(_fileNameFormatInfo);
-        settings.Controls.Add(fileNameFormatLabel, 0, 8);
-        _fileNameFormat.Dock = DockStyle.Fill;
-        settings.Controls.Add(_fileNameFormat, 1, 8);
+        outputSettings.Controls.Add(fileNameFormatLabel, 0, 3);
+        outputSettings.SetColumnSpan(fileNameFormatLabel, 2);
+        AddSettingSpan(outputSettings, 4, _fileNameFormat);
         _fileNamePreview.AutoEllipsis = true;
+        _fileNamePreview.ForeColor = SystemColors.GrayText;
         _fileNamePreview.TextAlign = ContentAlignment.MiddleLeft;
-        AddSetting(settings, 9, string.Empty, _fileNamePreview);
+        AddSettingSpan(outputSettings, 5, _fileNamePreview);
 
-        var actions = new FlowLayoutPanel
+        var resultActions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             WrapContents = true,
+            Margin = new Padding(0, 8, 0, 0),
         };
         _processCurrent.Text = "處理目前照片";
         _processCurrent.AutoSize = true;
         _processCurrent.Click += async (_, _) => await ProcessAsync(onlyCurrent: true);
-        _processChecked.Text = "處理勾選照片";
+        _processChecked.Text = "▶ 開始處理勾選照片";
         _processChecked.AutoSize = true;
         _processChecked.Click += async (_, _) => await ProcessAsync(onlyCurrent: false);
         _cancel.Text = "取消";
@@ -473,10 +660,14 @@ public sealed class MainForm : Form
         _exportReport.AutoSize = true;
         _exportReport.Enabled = false;
         _exportReport.Click += (_, _) => ExportReport();
-        actions.Controls.Add(_processCurrent);
-        actions.Controls.Add(_processChecked);
-        actions.Controls.Add(_retryFailed);
-        actions.Controls.Add(_exportReport);
+        foreach (var actionButton in new[] { _retryFailed, _exportReport, _openOutputFolder })
+        {
+            actionButton.Padding = new Padding(8, 4, 8, 4);
+            actionButton.Margin = new Padding(0, 0, 8, 8);
+            actionButton.MinimumSize = new Size(0, 32);
+        }
+        resultActions.Controls.Add(_retryFailed);
+        resultActions.Controls.Add(_exportReport);
         _openOutputFolder.Text = "開啟輸出資料夾";
         _openOutputFolder.AutoSize = true;
         _openOutputFolder.Enabled = false;
@@ -487,9 +678,51 @@ public sealed class MainForm : Form
                 Process.Start(new ProcessStartInfo("explorer.exe", "\"" + _lastOutputFolder + "\"") { UseShellExecute = true });
             }
         };
-        actions.Controls.Add(_openOutputFolder);
-        settings.Controls.Add(actions, 0, 10);
-        settings.SetColumnSpan(actions, 2);
+        resultActions.Controls.Add(_openOutputFolder);
+        AddSettingSpan(advancedSettings, 3, resultActions);
+
+        var actions = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 8,
+            RowCount = 1,
+            Margin = new Padding(0, 8, 0, 0),
+        };
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        actions.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _actionsPanel = actions;
+        _processCurrent.Padding = new Padding(16, 10, 16, 10);
+        _processCurrent.Margin = new Padding(0, 8, 12, 8);
+        _processCurrent.MinimumSize = new Size(0, 44);
+        _processCurrent.Font = new Font(Font.FontFamily, 10.5f);
+        _processChecked.Padding = new Padding(24, 10, 24, 10);
+        _processChecked.Margin = new Padding(0, 8, 0, 8);
+        _processChecked.MinimumSize = new Size(240, 44);
+        _processChecked.BackColor = _palette.Accent;
+        _processChecked.ForeColor = _palette.OnAccent;
+        _processChecked.FlatStyle = FlatStyle.Flat;
+        _processChecked.FlatAppearance.BorderSize = 1;
+        _processChecked.FlatAppearance.BorderColor = _palette.Accent;
+        _processChecked.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
+        languageLabel.Margin = new Padding(0, 12, 8, 0);
+        _language.Margin = new Padding(0, 8, 8, 0);
+        themeLabel.Margin = new Padding(0, 12, 8, 0);
+        _theme.Margin = new Padding(0, 8, 8, 0);
+        aboutButton.Margin = new Padding(0, 4, 8, 4);
+        actions.Controls.Add(languageLabel, 0, 0);
+        actions.Controls.Add(_language, 1, 0);
+        actions.Controls.Add(themeLabel, 2, 0);
+        actions.Controls.Add(_theme, 3, 0);
+        actions.Controls.Add(aboutButton, 4, 0);
+        actions.Controls.Add(_processCurrent, 6, 0);
+        actions.Controls.Add(_processChecked, 7, 0);
+        root.Controls.Add(actions, 0, 2);
 
         var progressPanel = new Panel
         {
@@ -504,7 +737,7 @@ public sealed class MainForm : Form
         _etaLabel.Dock = DockStyle.Right;
         _etaLabel.Width = 190;
         _etaLabel.TextAlign = ContentAlignment.MiddleCenter;
-        _etaLabel.ForeColor = SystemColors.ControlText;
+        _etaLabel.ForeColor = SystemColors.GrayText;
         _progressBar.Dock = DockStyle.Fill;
         _progressBar.Minimum = 0;
         _progressBar.Maximum = 100;
@@ -512,21 +745,175 @@ public sealed class MainForm : Form
         progressPanel.Controls.Add(_progressBar);
         progressPanel.Controls.Add(_etaLabel);
         progressPanel.Controls.Add(_cancel);
-        root.Controls.Add(progressPanel, 0, 1);
+        root.Controls.Add(progressPanel, 0, 3);
 
         ApplyLanguage();
         _loadingSettings = false;
         _status.Dock = DockStyle.Fill;
         _status.TextAlign = ContentAlignment.MiddleLeft;
         _status.Text = "拖放照片或資料夾到視窗，或使用左上方按鈕加入。";
-        root.Controls.Add(_status, 0, 2);
+        root.Controls.Add(_status, 0, 4);
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        BackColor = _palette.Window;
+        ForeColor = _palette.Text;
+        _toolTip.BackColor = _palette.Card;
+        _toolTip.ForeColor = _palette.Text;
+        if (_list.ContextMenuStrip is not null)
+        {
+            _list.ContextMenuStrip.BackColor = _palette.Card;
+            _list.ContextMenuStrip.ForeColor = _palette.Text;
+        }
+        ApplyThemeToControls(Controls, _palette.Window);
+        // Primary action keeps accent pairing; secondary text stays readable.
+        _processChecked.BackColor = _palette.Accent;
+        _processChecked.ForeColor = _palette.OnAccent;
+        _processChecked.FlatAppearance.BorderColor = _palette.Accent;
+        _counts.ForeColor = _palette.SecondaryText;
+        _etaLabel.ForeColor = _palette.SecondaryText;
+        _fileNamePreview.ForeColor = _palette.SecondaryText;
+        _fileNameFormatInfo.ForeColor = _palette.Accent;
+        _preview.BorderStyle = BorderStyle.FixedSingle;
+        UpdateColorButtons();
+    }
+
+    private void ApplyThemeToControls(Control.ControlCollection controls, Color surface)
+    {
+        foreach (Control control in controls)
+        {
+            var childSurface = surface;
+            switch (control)
+            {
+                case GroupBox group:
+                    group.BackColor = _palette.Card;
+                    group.ForeColor = _palette.Text;
+                    childSurface = _palette.Card;
+                    break;
+                case ListView list:
+                    list.BackColor = _palette.Input;
+                    list.ForeColor = _palette.Text;
+                    list.BorderStyle = BorderStyle.FixedSingle;
+                    // System gridlines/header render white in dark mode;
+                    // owner-draw the header and drop gridlines there.
+                    list.GridLines = !_palette.IsDark;
+                    list.OwnerDraw = true;
+                    break;
+                case TextBox textBox:
+                    textBox.BackColor = _palette.Input;
+                    textBox.ForeColor = _palette.Text;
+                    textBox.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+                case ComboBox combo:
+                    combo.BackColor = _palette.Input;
+                    combo.ForeColor = _palette.Text;
+                    combo.FlatStyle = FlatStyle.Flat;
+                    break;
+                case NumericUpDown numeric:
+                    numeric.BackColor = _palette.Input;
+                    numeric.ForeColor = _palette.Text;
+                    numeric.BorderStyle = BorderStyle.FixedSingle;
+                    break;
+                case Button button when button == _textColorButton
+                    || button == _shadowColorButton || button == _outlineColorButton:
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.FlatAppearance.BorderSize = 1;
+                    button.FlatAppearance.BorderColor = _palette.Border;
+                    button.UseVisualStyleBackColor = false;
+                    break;
+                case Button button:
+                    button.BackColor = _palette.Button;
+                    button.ForeColor = _palette.Text;
+                    button.FlatStyle = FlatStyle.Flat;
+                    button.FlatAppearance.BorderSize = 1;
+                    button.FlatAppearance.BorderColor = _palette.Border;
+                    button.UseVisualStyleBackColor = false;
+                    break;
+                case CheckBox check:
+                    check.BackColor = surface;
+                    check.ForeColor = _palette.Text;
+                    check.UseVisualStyleBackColor = false;
+                    break;
+                case Label label:
+                    label.BackColor = surface;
+                    label.ForeColor = _palette.Text;
+                    break;
+                case SplitContainer split:
+                    split.BackColor = _palette.Window;
+                    split.Panel1.BackColor = _palette.Window;
+                    split.Panel2.BackColor = _palette.Window;
+                    break;
+                case Panel panel when panel.Tag as string == "separator":
+                    panel.BackColor = _palette.Border;
+                    break;
+                case Panel panel:
+                    panel.BackColor = surface;
+                    break;
+            }
+            ApplyThemeToControls(control.Controls, childSurface);
+        }
     }
 
     private static Button CreateButton(string text, EventHandler handler)
     {
-        var button = new Button { Text = text, AutoSize = true };
+        var button = new Button
+        {
+            Text = text, AutoSize = true,
+            Padding = new Padding(8, 4, 8, 4),
+            Margin = new Padding(0, 0, 8, 0),
+            MinimumSize = new Size(0, 32),
+        };
         button.Click += handler;
         return button;
+    }
+
+    private static Panel CreateSeparator() => new()
+    {
+        Width = 1, Height = 24,
+        Tag = "separator",
+        Margin = new Padding(4, 4, 12, 4),
+    };
+
+    private (GroupBox, TableLayoutPanel) CreateSection(string title, int[] rowHeights)
+    {
+        var inner = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = rowHeights.Length,
+            Padding = new Padding(12, 4, 12, 12),
+            Font = Font,
+        };
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
+        inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        foreach (var height in rowHeights)
+        {
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        }
+
+        var card = new GroupBox
+        {
+            Text = title,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 0, 16, 0),
+            Padding = new Padding(0),
+            Font = new Font(Font, FontStyle.Bold),
+        };
+        card.Controls.Add(inner);
+        return (card, inner);
+    }
+
+    private static void AddSettingSpan(TableLayoutPanel panel, int row, Control control)
+    {
+        control.Dock = DockStyle.Fill;
+        if (control.Margin == Padding.Empty)
+        {
+            control.Margin = new Padding(0, 2, 0, 2);
+        }
+        panel.Controls.Add(control, 0, row);
+        panel.SetColumnSpan(control, 2);
     }
 
     private static void AddSetting(TableLayoutPanel panel, int row, string label, Control control)
@@ -538,6 +925,7 @@ public sealed class MainForm : Form
             TextAlign = ContentAlignment.MiddleLeft,
         }, 0, row);
         control.Dock = DockStyle.Fill;
+        control.Margin = new Padding(12, 4, 0, 4);
         panel.Controls.Add(control, 1, row);
     }
 
@@ -613,6 +1001,9 @@ public sealed class MainForm : Form
                 {
                     Tag = result,
                     Checked = result.CanProcess,
+                    BackColor = _palette.Input,
+                    ForeColor = _palette.Text,
+                    UseItemStyleForSubItems = true,
                 };
                 item.SubItems.Add(result.Format.ToString());
                 item.SubItems.Add(result.Width > 0 ? $"{result.Width}×{result.Height}" : "-");
@@ -838,6 +1229,8 @@ public sealed class MainForm : Form
                 RemoveGps = _removeGps.Checked,
                 IncludeSubfolders = _includeSubfolders.Checked,
                 Language = _language.SelectedIndex switch { 1 => UiText.TraditionalChineseTaiwan, 2 => UiText.EnglishUnitedStates, 3 => UiText.JapaneseJapan, _ => "FollowWindows" },
+                ThemePreference = _theme.SelectedIndex >= 0
+                    ? (ThemePreference)_theme.SelectedIndex : _settings.ThemePreference,
                 IncludeShadow = _includeShadow.Checked,
                 OutlineWidthPercent = (double)_outlineWidth.Value,
                 SetOutputFileTimeToExifTime = _setOutputFileTime.Checked,
@@ -972,6 +1365,11 @@ public sealed class MainForm : Form
 
     private async Task ProcessAsync(bool onlyCurrent)
     {
+        if (_isBusy)
+        {
+            return;
+        }
+
         var items = onlyCurrent
             ? _list.SelectedItems.Cast<ListViewItem>().Take(1).ToList()
             : _items.Where(item => item.Checked).ToList();
@@ -1353,6 +1751,26 @@ public sealed class MainForm : Form
     {
         _isBusy = busy;
         _mainSplit.Enabled = !busy;
+        if (_settingsPanel is not null) _settingsPanel.Enabled = !busy;
+        if (_actionsPanel is not null)
+        {
+            foreach (Control control in _actionsPanel.Controls)
+            {
+                if (control != _processCurrent && control != _processChecked)
+                {
+                    control.Enabled = !busy;
+                }
+            }
+        }
+        // WinForms grays disabled button text to low contrast; keep the
+        // process buttons enabled with explicit disabled colors instead
+        // and guard the click handlers with _isBusy.
+        _processChecked.BackColor = busy ? _palette.DisabledBackground : _palette.Accent;
+        _processChecked.ForeColor = busy ? _palette.DisabledText : _palette.OnAccent;
+        _processChecked.FlatAppearance.BorderColor =
+            busy ? _palette.Border : _palette.Accent;
+        _processCurrent.BackColor = busy ? _palette.DisabledBackground : _palette.Button;
+        _processCurrent.ForeColor = busy ? _palette.DisabledText : _palette.Text;
         AllowDrop = !busy;
         UseWaitCursor = busy;
         _cancel.Enabled = busy && _processingCancellation is not null;

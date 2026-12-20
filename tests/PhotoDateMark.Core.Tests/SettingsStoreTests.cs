@@ -50,6 +50,7 @@ public sealed class SettingsStoreTests : IDisposable
             WindowHeight = 900,
             WindowMaximized = true,
             SplitterRatio = 0.46,
+            ThemePreference = ThemePreference.Dark,
         };
 
         store.Save(settings);
@@ -68,6 +69,24 @@ public sealed class SettingsStoreTests : IDisposable
         var result = new SettingsStore(path).Load();
         Assert.Equal("#123456", result.Settings.OutlineColor);
         Assert.Equal(result.Settings.Colors.Shadow, result.Settings.Colors.OutlineColor);
+    }
+
+    [Fact]
+    public void Load_OldSettingsWithoutThemeDefaultsToSystem()
+    {
+        var path = Path.Combine(_testRoot, "settings.json");
+        File.WriteAllText(path, """{"version":1,"language":"zh-TW"}""");
+        var result = new SettingsStore(path).Load();
+        Assert.Equal(ThemePreference.System, result.Settings.ThemePreference);
+    }
+
+    [Fact]
+    public void Load_NormalizesInvalidThemePreference()
+    {
+        var path = Path.Combine(_testRoot, "settings.json");
+        File.WriteAllText(path, """{"version":1,"themePreference":99}""");
+        var result = new SettingsStore(path).Load();
+        Assert.Equal(ThemePreference.System, result.Settings.ThemePreference);
     }
 
     [Fact]

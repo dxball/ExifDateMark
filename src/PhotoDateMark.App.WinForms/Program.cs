@@ -5,6 +5,15 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        var themeIndex = Array.FindIndex(
+            args,
+            arg => string.Equals(arg, "--theme", StringComparison.OrdinalIgnoreCase));
+        if (themeIndex >= 0 && themeIndex + 1 < args.Length)
+        {
+            Environment.SetEnvironmentVariable("PHOTODATEMARK_THEME", args[themeIndex + 1]);
+            args = args.Where((_, i) => i != themeIndex && i != themeIndex + 1).ToArray();
+        }
+
         ApplicationConfiguration.Initialize();
         if (args.Contains("--smoke-test", StringComparer.OrdinalIgnoreCase))
         {

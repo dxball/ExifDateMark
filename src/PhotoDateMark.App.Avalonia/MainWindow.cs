@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using PhotoDateMark.Core;
 using PhotoDateMark.Imaging.Magick;
@@ -32,15 +33,16 @@ public sealed class MainWindow : Window
                 ["Title"] = "PhotoDateMark－照片日期時間浮水印", ["AddPhotos"] = "加入照片",
                 ["AddFolder"] = "加入資料夾", ["IncludeSubfolders"] = "含子資料夾",
                 ["RemoveSelected"] = "移除選取", ["Clear"] = "清除清單", ["Photos"] = "照片",
-                ["Preview"] = "預覽", ["Settings"] = "設定", ["Shadow"] = "陰影",
+                ["Preview"] = "預覽", ["Settings"] = "設定", ["SectionWatermarkStyle"] = "浮水印樣式", ["SectionOutput"] = "輸出", ["SectionAdvancedPrivacy"] = "進階與隱私", ["Shadow"] = "陰影",
                 ["Outline"] = "外框 %", ["PreserveExif"] = "保留 EXIF", ["RemoveGps"] = "移除 GPS",
                 ["SetFileTime"] = "輸出檔案時間設為拍攝時間", ["Quality"] = "品質",
                 ["OutputFormat"] = "輸出格式", ["KeepOriginal"] = "保持原格式",
                 ["OutputLocation"] = "輸出位置", ["OriginalFolder"] = "原資料夾",
                 ["Timestamped"] = "timestamped 子資料夾", ["CustomFolder"] = "自訂資料夾",
                 ["ChooseFolder"] = "選擇…", ["ProcessCurrent"] = "處理目前照片",
-                ["ProcessChecked"] = "處理勾選照片", ["Cancel"] = "取消", ["Fit"] = "符合視窗", ["ViewWatermark"] = "檢視浮水印", ["Original"] = "原圖對照",
+                ["ProcessChecked"] = "▶ 開始處理勾選照片", ["Cancel"] = "取消", ["Fit"] = "符合視窗", ["ViewWatermark"] = "檢視浮水印", ["Original"] = "原圖對照",
                 ["Language"] = "語言", ["FollowWindows"] = "跟隨 Windows",
+                ["Theme"] = "主題", ["ThemeSystem"] = "跟隨系統", ["ThemeDark"] = "深色", ["ThemeLight"] = "淺色",
                 ["TextColor"] = "文字顏色", ["ShadowColor"] = "陰影顏色", ["OutlineColor"] = "外框顏色", ["Preset"] = "顏色組合",
                 ["Custom"] = "自訂", ["Ready"] = "就緒", ["NoExif"] = "無 EXIF 時間",
                 ["Unsupported"] = "不支援", ["Missing"] = "檔案不存在", ["Failed"] = "失敗",
@@ -61,15 +63,16 @@ public sealed class MainWindow : Window
                 ["Title"] = "PhotoDateMark – Photo Date & Time Watermark", ["AddPhotos"] = "Add photos",
                 ["AddFolder"] = "Add folder", ["IncludeSubfolders"] = "Include subfolders",
                 ["RemoveSelected"] = "Remove selected", ["Clear"] = "Clear list", ["Photos"] = "Photos",
-                ["Preview"] = "Preview", ["Settings"] = "Settings", ["Shadow"] = "Shadow",
+                ["Preview"] = "Preview", ["Settings"] = "Settings", ["SectionWatermarkStyle"] = "Watermark style", ["SectionOutput"] = "Output", ["SectionAdvancedPrivacy"] = "Advanced & privacy", ["Shadow"] = "Shadow",
                 ["Outline"] = "Outline %", ["PreserveExif"] = "Preserve EXIF", ["RemoveGps"] = "Remove GPS",
                 ["SetFileTime"] = "Set output file time to capture time", ["Quality"] = "Quality",
                 ["OutputFormat"] = "Output format", ["KeepOriginal"] = "Keep original",
                 ["OutputLocation"] = "Output location", ["OriginalFolder"] = "Original folder",
                 ["Timestamped"] = "timestamped subfolder", ["CustomFolder"] = "Custom folder",
                 ["ChooseFolder"] = "Choose…", ["ProcessCurrent"] = "Process current photo",
-                ["ProcessChecked"] = "Process checked photos", ["Cancel"] = "Cancel", ["Fit"] = "Fit window", ["ViewWatermark"] = "View watermark", ["Original"] = "Hold: original",
+                ["ProcessChecked"] = "▶ Start processing checked photos", ["Cancel"] = "Cancel", ["Fit"] = "Fit window", ["ViewWatermark"] = "View watermark", ["Original"] = "Hold: original",
                 ["Language"] = "Language", ["FollowWindows"] = "Follow Windows",
+                ["Theme"] = "Theme", ["ThemeSystem"] = "System", ["ThemeDark"] = "Dark", ["ThemeLight"] = "Light",
                 ["TextColor"] = "Text color", ["ShadowColor"] = "Shadow color", ["OutlineColor"] = "Outline color", ["Preset"] = "Color preset",
                 ["Custom"] = "Custom", ["Ready"] = "Ready", ["NoExif"] = "No EXIF time",
                 ["Unsupported"] = "Unsupported", ["Missing"] = "File missing", ["Failed"] = "Failed",
@@ -90,16 +93,16 @@ public sealed class MainWindow : Window
                 ["Title"] = "PhotoDateMark – 写真日時透かし", ["AddPhotos"] = "写真を追加",
                 ["AddFolder"] = "フォルダーを追加", ["IncludeSubfolders"] = "サブフォルダーを含む",
                 ["RemoveSelected"] = "選択を削除", ["Clear"] = "リストをクリア", ["Photos"] = "写真",
-                ["Preview"] = "プレビュー", ["Settings"] = "設定", ["Shadow"] = "影",
+                ["Preview"] = "プレビュー", ["Settings"] = "設定", ["SectionWatermarkStyle"] = "透かしスタイル", ["SectionOutput"] = "出力", ["SectionAdvancedPrivacy"] = "詳細とプライバシー", ["Shadow"] = "影",
                 ["Outline"] = "輪郭 %", ["PreserveExif"] = "EXIF を保持", ["RemoveGps"] = "GPS を削除",
                 ["SetFileTime"] = "出力ファイル時刻を撮影時刻にする", ["Quality"] = "品質",
                 ["OutputFormat"] = "出力形式", ["KeepOriginal"] = "元の形式を保持",
                 ["OutputLocation"] = "出力先", ["OriginalFolder"] = "元のフォルダー",
                 ["Timestamped"] = "timestamped サブフォルダー", ["CustomFolder"] = "カスタムフォルダー",
                 ["ChooseFolder"] = "選択…", ["ProcessCurrent"] = "現在の写真を処理",
-                ["ProcessChecked"] = "チェックした写真を処理", ["Cancel"] = "キャンセル",
+                ["ProcessChecked"] = "▶ チェックした写真の処理を開始", ["Cancel"] = "キャンセル",
                 ["Fit"] = "ウィンドウに合わせる", ["ViewWatermark"] = "透かしを表示", ["Original"] = "長押し：原画", ["Language"] = "言語",
-                ["FollowWindows"] = "Windows に従う", ["TextColor"] = "文字色",
+                ["FollowWindows"] = "Windows に従う", ["Theme"] = "テーマ", ["ThemeSystem"] = "システム", ["ThemeDark"] = "ダーク", ["ThemeLight"] = "ライト", ["TextColor"] = "文字色",
                 ["ShadowColor"] = "影の色", ["OutlineColor"] = "輪郭色", ["Preset"] = "色の組み合わせ", ["Custom"] = "カスタム",
                 ["Ready"] = "準備完了", ["NoExif"] = "EXIF 時刻なし", ["Unsupported"] = "未対応",
                 ["Missing"] = "ファイルがありません", ["Failed"] = "失敗", ["Completed"] = "完了",
@@ -156,7 +159,7 @@ public sealed class MainWindow : Window
     private string? _lastOutputFolder;
     private int _sortColumn = -1;
     private bool _sortAscending = true;
-    private readonly ListBox _photoList = new();
+    private readonly ListBox _photoList = new() { BorderThickness = new Thickness(1) };
     private readonly PreviewControl _previewImage = new();
     private Bitmap? _watermarkBitmap;
     private Bitmap? _originalBitmap;
@@ -184,6 +187,8 @@ public sealed class MainWindow : Window
     private readonly ComboBox _outputFormat = new() { Width = 200 };
     private readonly ComboBox _outputLocation = new() { Width = 220 };
     private readonly ComboBox _language = new() { Width = 230 };
+    private readonly ComboBox _theme = new() { Width = 120 };
+    private bool _updatingThemeItems;
     private readonly TextBox _fileNameFormat = new() { Width = 300 };
     private readonly TextBlock _fileNameFormatInfo = new()
     {
@@ -199,6 +204,8 @@ public sealed class MainWindow : Window
     private readonly TextBlock _fileNamePreview = new()
         { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 };
     private readonly Button _cancelButton = new() { IsEnabled = false };
+    private Button? _processCurrentButton;
+    private Button? _processCheckedButton;
     private readonly Border _previewBorder;
     private Grid? _splitGrid;
     private AppSettings _settings = AppSettings.Default;
@@ -228,6 +235,7 @@ public sealed class MainWindow : Window
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://PhotoDateMark/Assets/PhotoDateMark.png")));
         _settings = _settingsStore.Load().Settings;
         _languageCode = ResolveLanguage(_settings.Language);
+        ApplyThemePreference(_settings.ThemePreference);
         Width = Math.Max(1000, _settings.WindowWidth);
         Height = Math.Max(640, _settings.WindowHeight);
         if (_settings.WindowLeft is { } winLeft && _settings.WindowTop is { } winTop)
@@ -249,12 +257,14 @@ public sealed class MainWindow : Window
         var clear = LocalizedButton("Clear");
         clear.Click += (_, _) => { _allItems.Clear(); RefreshList(); _previewImage.Source = null; UpdateStatus(); };
         var processCurrent = LocalizedButton("ProcessCurrent");
+        _processCurrentButton = processCurrent;
         processCurrent.Click += async (_, _) =>
         {
             if (_photoList.SelectedItem is PhotoItem item) await ProcessAsync([item]);
         };
         var processChecked = LocalizedButton("ProcessChecked");
-        processChecked.Classes.Add("accent");
+        _processCheckedButton = processChecked;
+        processChecked.Classes.Add("primary");
         processChecked.Click += async (_, _) =>
             await ProcessAsync(_allItems.Where(i => i.IsChecked).ToList());
         var about = LocalizedButton("About");
@@ -278,18 +288,62 @@ public sealed class MainWindow : Window
             ApplyLanguage();
             SaveSettings();
         };
-
-        var toolbar = new WrapPanel
+        _theme.SelectedIndex = (int)_settings.ThemePreference;
+        _theme.SelectionChanged += (_, _) =>
         {
-            Margin = new Thickness(12),
-            Children =
-            {
-                addPhotos, addFolder, LocalizedCheckBox(_includeSubfolders, "IncludeSubfolders"),
-                remove, clear, processCurrent, processChecked,
-                LocalizedLabel("Language"), _language, about,
-            },
+            if (_loading || _updatingThemeItems || _theme.SelectedIndex < 0) return;
+            ApplyThemePreference((ThemePreference)_theme.SelectedIndex);
+            SaveSettings();
         };
-        foreach (var child in toolbar.Children) child.Margin = new Thickness(0, 0, 8, 4);
+
+        // Fluent spacing: 8 within a group, 16+separator between groups,
+        // 16 from the surface edge. One accent (primary) action only.
+        // Primary action lives only in the sticky bottom action bar so it
+        // is always in the same, unmissable place.
+        processCurrent.MinHeight = 44;
+        processCurrent.Padding = new Thickness(16, 10);
+        processCurrent.FontSize = 14;
+        processChecked.MinHeight = 44;
+        processChecked.MinWidth = 240;
+        processChecked.Padding = new Thickness(24, 10);
+        processChecked.FontSize = 15;
+        processChecked.FontWeight = FontWeight.SemiBold;
+        _language.Width = 200;
+        static Border ToolbarSeparator() => new()
+        {
+            Width = 1, Height = 24, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(4, 0, 12, 8),
+            Classes = { "separator" },
+        };
+        var toolbarLeft = new WrapPanel();
+        foreach (var child in new Control[]
+        {
+            addPhotos, addFolder, LocalizedCheckBox(_includeSubfolders, "IncludeSubfolders"),
+            ToolbarSeparator(), remove, clear,
+        })
+        {
+            if (child is not Border) child.Margin = new Thickness(0, 0, 8, 8);
+            if (child is Button or CheckBox) child.MinHeight = 32;
+            toolbarLeft.Children.Add(child);
+        }
+        var toolbarRight = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Top,
+            Children = { LocalizedLabel("Language"), _language, LocalizedLabel("Theme"), _theme, about },
+        };
+        about.MinHeight = 32;
+        _language.MinHeight = 32;
+        _theme.MinHeight = 32;
+        var toolbar = new Grid
+        {
+            Margin = new Thickness(16, 12, 16, 4),
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+        };
+        Grid.SetColumn(toolbarLeft, 0);
+        Grid.SetColumn(toolbarRight, 1);
+        toolbar.Children.Add(toolbarLeft);
+        toolbar.Children.Add(toolbarRight);
 
         _photoList.ItemsSource = _items;
         _photoList.ItemTemplate = new FuncDataTemplate<PhotoItem>((item, _) =>
@@ -337,16 +391,29 @@ public sealed class MainWindow : Window
         Localized(_openOutputButton, "OpenOutputFolder");
         _openOutputButton.Click += (_, _) =>
         { if (_lastOutputFolder is not null) OpenFolder(_lastOutputFolder); };
-        var listToolbar = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
+        _filter.Width = 140; _filter.MinHeight = 32;
+        _sort.Width = 140; _sort.MinHeight = 32;
+        foreach (var b in new[] { selectProcessable, selectNone, invert, _retryButton, _exportButton, _openOutputButton })
+        { b.MinHeight = 32; b.Margin = new Thickness(0, 0, 8, 8); }
+        var filterRow = new WrapPanel();
         foreach (var c in new Control[]
+            { LocalizedLabel("Filter"), _filter, LocalizedLabel("SortBy"), _sort })
+        { c.Margin = new Thickness(0, 0, 8, 8); filterRow.Children.Add(c); }
+        var selectionRow = new WrapPanel
+            { Children = { selectProcessable, selectNone, invert } };
+        var listToolbar = new StackPanel
         {
-            LocalizedLabel("Filter"), _filter, LocalizedLabel("SortBy"), _sort,
-            selectProcessable, selectNone, invert,
-            _retryButton, _exportButton, _openOutputButton,
-        }) { c.Margin = new Thickness(0, 0, 6, 4); listToolbar.Children.Add(c); }
+            Spacing = 0, Margin = new Thickness(0, 8, 0, 4),
+            Children = { filterRow, selectionRow },
+        };
 
-        var left = new DockPanel { Margin = new Thickness(12, 0, 6, 12) };
+        var left = new DockPanel { Margin = new Thickness(16, 4, 8, 12) };
         var photosLabel = LocalizedLabel("Photos");
+        photosLabel.FontSize = 15;
+        photosLabel.FontWeight = FontWeight.SemiBold;
+        _counts.FontSize = 12;
+        _counts.Classes.Add("secondary");
+        _counts.Margin = new Thickness(0, 8, 0, 0);
         DockPanel.SetDock(photosLabel, Dock.Top);
         DockPanel.SetDock(listToolbar, Dock.Top);
         DockPanel.SetDock(_counts, Dock.Bottom);
@@ -371,20 +438,32 @@ public sealed class MainWindow : Window
         { if (_watermarkBitmap is not null) _previewImage.Source = _watermarkBitmap; },
             global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _previewImage.ZoomChanged += zoom => _zoomLabel.Text = $"{zoom:P0}";
+        var previewLabel = LocalizedLabel("Preview");
+        previewLabel.FontSize = 15;
+        previewLabel.FontWeight = FontWeight.SemiBold;
+        _zoomLabel.Width = 48;
+        _zoomLabel.TextAlignment = TextAlignment.Center;
+        _zoomLabel.VerticalAlignment = VerticalAlignment.Center;
+        foreach (var b in new[] { zoomOut, zoomIn, fit, viewWatermark, original })
+        { b.MinHeight = 32; b.Padding = new Thickness(12, 6); }
+        zoomOut.Width = 36; zoomIn.Width = 36;
         var previewToolbar = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8,
             Children =
             {
-                LocalizedLabel("Preview"), zoomOut, _zoomLabel, zoomIn, fit,
-                viewWatermark, original,
+                previewLabel, ToolbarSeparator(), zoomOut, _zoomLabel, zoomIn,
+                ToolbarSeparator(), fit, viewWatermark, original,
             },
         };
+        foreach (var child in previewToolbar.Children)
+            if (child is Border) child.Margin = new Thickness(4, 0, 4, 0);
 
         _previewBorder = new Border
         {
             Margin = new Thickness(0, 8, 0, 0), CornerRadius = new CornerRadius(12),
             ClipToBounds = true, Background = Brushes.DimGray,
+            BorderThickness = new Thickness(1), Classes = { "card" },
             Child = new Grid { Children = { _previewImage, _previewBusy } },
         };
 
@@ -448,22 +527,97 @@ public sealed class MainWindow : Window
             }
         };
 
-        var settings = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-        void AddSetting(Control control)
-        { control.Margin = new Thickness(0, 0, 12, 8); settings.Children.Add(control); }
-        AddSetting(LocalizedLabel("Preset")); AddSetting(_preset);
-        AddSetting(LocalizedLabel("TextColor")); AddSetting(_textColorPicker); AddSetting(_textColorBox);
-        AddSetting(LocalizedLabel("ShadowColor")); AddSetting(_shadowColorPicker); AddSetting(_shadowColorBox);
-        AddSetting(LocalizedLabel("OutlineColor")); AddSetting(_outlineColorPicker); AddSetting(_outlineColorBox);
-        AddSetting(LocalizedCheckBox(_shadow, "Shadow"));
-        AddSetting(LocalizedLabel("Outline")); AddSetting(_outline);
-        AddSetting(LocalizedLabel("OutputFormat")); AddSetting(_outputFormat);
-        AddSetting(LocalizedLabel("OutputLocation")); AddSetting(_outputLocation);
-        AddSetting(chooseFolder);
-        AddSetting(LocalizedLabel("Quality")); AddSetting(_quality);
-        AddSetting(LocalizedCheckBox(_preserveExif, "PreserveExif"));
-        AddSetting(LocalizedCheckBox(_removeGps, "RemoveGps"));
-        AddSetting(LocalizedCheckBox(_setFileTime, "SetFileTime"));
+        // Settings: three titled cards across the full width (Gestalt
+        // proximity + common region). Label column is a shared 104px edge,
+        // 12px label-to-control, 8px between rows, 16px between cards,
+        // uniform 32px control height.
+        foreach (var c in new Control[]
+        {
+            _preset, _textColorPicker, _shadowColorPicker, _outlineColorPicker,
+            _textColorBox, _shadowColorBox, _outlineColorBox, _shadow, _outline,
+            _outputFormat, _outputLocation, chooseFolder, _quality,
+            _preserveExif, _removeGps, _setFileTime, _fileNameFormat,
+        }) { c.MinHeight = 32; c.VerticalAlignment = VerticalAlignment.Center; }
+        foreach (var combo in new[] { _preset, _outputFormat, _outputLocation })
+        { combo.Width = double.NaN; combo.HorizontalAlignment = HorizontalAlignment.Stretch; }
+        foreach (var picker in new[] { _textColorPicker, _shadowColorPicker, _outlineColorPicker })
+        { picker.Width = double.NaN; picker.MinWidth = 72; picker.HorizontalAlignment = HorizontalAlignment.Stretch; }
+        foreach (var box in new[] { _textColorBox, _shadowColorBox, _outlineColorBox })
+            box.Width = 88;
+        _outline.Width = 104; _quality.Width = 104;
+        _outline.HorizontalAlignment = HorizontalAlignment.Left;
+        _quality.HorizontalAlignment = HorizontalAlignment.Left;
+        _fileNameFormat.Width = double.NaN;
+        _fileNameFormat.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _fileNamePreview.FontSize = 12;
+        _fileNamePreview.Classes.Add("secondary");
+        _fileNamePreview.MaxWidth = double.PositiveInfinity;
+
+        Grid SettingRow(Control label, Control control)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("104,12,*") };
+            Grid.SetColumn(label, 0);
+            Grid.SetColumn(control, 2);
+            row.Children.Add(label);
+            row.Children.Add(control);
+            return row;
+        }
+        Grid ColorRow(Control label, Control picker, Control hexBox)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("104,12,*,8,88") };
+            Grid.SetColumn(label, 0);
+            Grid.SetColumn(picker, 2);
+            Grid.SetColumn(hexBox, 4);
+            row.Children.Add(label);
+            row.Children.Add(picker);
+            row.Children.Add(hexBox);
+            return row;
+        }
+        Border SectionCard(string headerKey, params Control[] rows)
+        {
+            var header = LocalizedLabel(headerKey);
+            header.FontSize = 15;
+            header.FontWeight = FontWeight.SemiBold;
+            header.Margin = new Thickness(0, 0, 0, 4);
+            var stack = new StackPanel { Spacing = 8 };
+            stack.Children.Add(header);
+            foreach (var row in rows) stack.Children.Add(row);
+            return new Border
+            {
+                Padding = new Thickness(12),
+                CornerRadius = new CornerRadius(8),
+                Classes = { "card" },
+                Child = stack,
+            };
+        }
+
+        var shadowOutlineRow = new Grid
+            { ColumnDefinitions = new ColumnDefinitions("*,Auto,8,104") };
+        Grid.SetColumn(LocalizedCheckBox(_shadow, "Shadow"), 0);
+        var outlineLabel = LocalizedLabel("Outline");
+        Grid.SetColumn(outlineLabel, 1);
+        Grid.SetColumn(_outline, 3);
+        shadowOutlineRow.Children.Add(_shadow);
+        shadowOutlineRow.Children.Add(outlineLabel);
+        shadowOutlineRow.Children.Add(_outline);
+
+        var watermarkCard = SectionCard("SectionWatermarkStyle",
+            SettingRow(LocalizedLabel("Preset"), _preset),
+            ColorRow(LocalizedLabel("TextColor"), _textColorPicker, _textColorBox),
+            ColorRow(LocalizedLabel("ShadowColor"), _shadowColorPicker, _shadowColorBox),
+            ColorRow(LocalizedLabel("OutlineColor"), _outlineColorPicker, _outlineColorBox),
+            shadowOutlineRow);
+
+        var locationRow = new Grid
+            { ColumnDefinitions = new ColumnDefinitions("104,12,*,8,Auto") };
+        var locationLabel = LocalizedLabel("OutputLocation");
+        Grid.SetColumn(locationLabel, 0);
+        Grid.SetColumn(_outputLocation, 2);
+        Grid.SetColumn(chooseFolder, 4);
+        locationRow.Children.Add(locationLabel);
+        locationRow.Children.Add(_outputLocation);
+        locationRow.Children.Add(chooseFolder);
+
         var fileNameFormatLabel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -472,14 +626,55 @@ public sealed class MainWindow : Window
         };
         fileNameFormatLabel.Children.Add(LocalizedLabel("OutputFileNameFormat"));
         fileNameFormatLabel.Children.Add(_fileNameFormatInfo);
-        AddSetting(fileNameFormatLabel); AddSetting(_fileNameFormat);
-        AddSetting(_fileNamePreview);
 
-        var right = new DockPanel { Margin = new Thickness(6, 0, 12, 12) };
+        var outputCard = SectionCard("SectionOutput",
+            SettingRow(LocalizedLabel("OutputFormat"), _outputFormat),
+            locationRow,
+            SettingRow(LocalizedLabel("Quality"), _quality),
+            fileNameFormatLabel,
+            _fileNameFormat,
+            _fileNamePreview);
+
+        var resultActions = new WrapPanel
+            { Children = { _retryButton, _exportButton, _openOutputButton } };
+        var advancedCard = SectionCard("SectionAdvancedPrivacy",
+            LocalizedCheckBox(_preserveExif, "PreserveExif"),
+            LocalizedCheckBox(_removeGps, "RemoveGps"),
+            LocalizedCheckBox(_setFileTime, "SetFileTime"),
+            new Border
+            {
+                Height = 1, Margin = new Thickness(0, 4, 0, 4),
+                Classes = { "separator" },
+            },
+            resultActions);
+
+        var settingsGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+            ColumnSpacing = 16,
+            Margin = new Thickness(16, 0, 16, 12),
+        };
+        Grid.SetColumn(watermarkCard, 0);
+        Grid.SetColumn(outputCard, 1);
+        Grid.SetColumn(advancedCard, 2);
+        settingsGrid.Children.Add(watermarkCard);
+        settingsGrid.Children.Add(outputCard);
+        settingsGrid.Children.Add(advancedCard);
+        // Scrolls only when the window is too short for the cards;
+        // at 1280x800 everything is visible without scrolling.
+        var settings = new ScrollViewer
+        {
+            Content = settingsGrid,
+            MaxHeight = 340,
+            HorizontalScrollBarVisibility =
+                global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility =
+                global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        };
+
+        var right = new DockPanel { Margin = new Thickness(8, 4, 16, 12) };
         DockPanel.SetDock(previewToolbar, Dock.Top);
-        DockPanel.SetDock(settings, Dock.Bottom);
         right.Children.Add(previewToolbar);
-        right.Children.Add(settings);
         right.Children.Add(_previewBorder);
 
         var ratio = Math.Clamp(_settings.SplitterRatio, 0.3, 0.75);
@@ -503,12 +698,18 @@ public sealed class MainWindow : Window
         split.Children.Add(splitter);
         split.Children.Add(right);
 
-        var bottom = new DockPanel { Margin = new Thickness(12, 0, 12, 12) };
+        _cancelButton.MinHeight = 32;
+        _cancelButton.Padding = new Thickness(16, 6);
+        _eta.FontSize = 12;
+        _eta.Classes.Add("secondary");
+        _status.FontSize = 13;
+        _progress.VerticalAlignment = VerticalAlignment.Center;
+        var bottom = new DockPanel { Margin = new Thickness(16, 0, 16, 12) };
         DockPanel.SetDock(_cancelButton, Dock.Right);
         DockPanel.SetDock(_eta, Dock.Right);
-        _eta.Margin = new Thickness(12, 0);
+        _eta.Margin = new Thickness(16, 0);
         _eta.VerticalAlignment = VerticalAlignment.Center;
-        _status.Margin = new Thickness(0, 0, 12, 0);
+        _status.Margin = new Thickness(0, 0, 16, 0);
         _status.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(_status, Dock.Left);
         bottom.Children.Add(_cancelButton);
@@ -516,11 +717,30 @@ public sealed class MainWindow : Window
         bottom.Children.Add(_status);
         bottom.Children.Add(_progress);
 
+        // Sticky action bar directly above the progress row: secondary
+        // action plain, primary action large accent-filled, right-aligned.
+        var actionBar = new Border
+        {
+            Classes = { "actionbar" },
+            Padding = new Thickness(16, 8),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 12,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Children = { processCurrent, processChecked },
+            },
+        };
+
         var root = new DockPanel();
         DockPanel.SetDock(toolbar, Dock.Top);
         DockPanel.SetDock(bottom, Dock.Bottom);
+        DockPanel.SetDock(actionBar, Dock.Bottom);
+        DockPanel.SetDock(settings, Dock.Bottom);
         root.Children.Add(toolbar);
         root.Children.Add(bottom);
+        root.Children.Add(actionBar);
+        root.Children.Add(settings);
         root.Children.Add(split);
         Content = root;
 
@@ -598,13 +818,25 @@ public sealed class MainWindow : Window
     private Button LocalizedButton(string key) { var b = new Button(); Localized(b, key); return b; }
     private TextBlock LocalizedLabel(string key)
     {
-        var label = new TextBlock
-            { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold };
+        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
         Localized(label, key);
         return label;
     }
     private CheckBox LocalizedCheckBox(CheckBox checkBox, string key)
     { Localized(checkBox, key); return checkBox; }
+
+    private static void ApplyThemePreference(ThemePreference preference)
+    {
+        if (Application.Current is not { } app) return;
+        // --theme screenshot override wins over the saved preference and
+        // is never written back to settings.
+        app.RequestedThemeVariant = Program.ForcedTheme ?? preference switch
+        {
+            ThemePreference.Dark => ThemeVariant.Dark,
+            ThemePreference.Light => ThemeVariant.Light,
+            _ => ThemeVariant.Default,
+        };
+    }
 
     private void ApplyLanguage()
     {
@@ -629,6 +861,12 @@ public sealed class MainWindow : Window
         var sortIndex = _sort.SelectedIndex;
         _sort.ItemsSource = new[] { T("SortName"), T("SortFormat"), T("SortSize"), T("SortTime"), T("SortSource"), T("SortStatus") };
         _sort.SelectedIndex = sortIndex;
+        var themeIndex = _theme.SelectedIndex >= 0
+            ? _theme.SelectedIndex : (int)_settings.ThemePreference;
+        _updatingThemeItems = true;
+        _theme.ItemsSource = new[] { T("ThemeSystem"), T("ThemeDark"), T("ThemeLight") };
+        _theme.SelectedIndex = themeIndex;
+        _updatingThemeItems = false;
         _photoList.ContextMenu = BuildContextMenu();
         var fileNameFormatHelp = T("FileNameFormatHelp");
         ToolTip.SetTip(_fileNameFormat, fileNameFormatHelp);
@@ -725,6 +963,8 @@ public sealed class MainWindow : Window
             OutputFileNameFormat = _fileNameFormat.Text ?? OutputFileNameFormatter.DefaultFormat,
             Language = _language.SelectedIndex switch
             { 1 => "zh-TW", 2 => "en-US", 3 => "ja-JP", _ => "FollowWindows" },
+            ThemePreference = _theme.SelectedIndex >= 0
+                ? (ThemePreference)_theme.SelectedIndex : _settings.ThemePreference,
             WindowWidth = WindowState == WindowState.Maximized
                 ? _settings.WindowWidth : (int)Width,
             WindowHeight = WindowState == WindowState.Maximized
@@ -1148,6 +1388,8 @@ public sealed class MainWindow : Window
     {
         _busy = busy;
         _cancelButton.IsEnabled = busy;
+        if (_processCurrentButton is not null) _processCurrentButton.IsEnabled = !busy;
+        if (_processCheckedButton is not null) _processCheckedButton.IsEnabled = !busy;
         _photoList.IsEnabled = !busy;
         if (!busy) { _progress.Value = 0; _eta.Text = ""; }
     }

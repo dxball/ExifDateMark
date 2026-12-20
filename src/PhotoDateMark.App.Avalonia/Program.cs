@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace PhotoDateMark.App.Avalonia;
@@ -10,6 +11,20 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        var themeIndex = Array.FindIndex(
+            args,
+            arg => string.Equals(arg, "--theme", StringComparison.OrdinalIgnoreCase));
+        if (themeIndex >= 0 && themeIndex + 1 < args.Length)
+        {
+            ForcedTheme = args[themeIndex + 1].ToLowerInvariant() switch
+            {
+                "dark" => ThemeVariant.Dark,
+                "light" => ThemeVariant.Light,
+                _ => null,
+            };
+            args = args.Where((_, i) => i != themeIndex && i != themeIndex + 1).ToArray();
+        }
+
         var screenshotIndex = Array.FindIndex(
             args,
             arg => string.Equals(arg, "--screenshot", StringComparison.OrdinalIgnoreCase));
@@ -45,12 +60,24 @@ internal static class Program
     /// <summary>Photo paths from the first launch (drag onto exe / CLI).</summary>
     internal static string[] InitialPaths { get; private set; } = [];
 
+    /// <summary>Forced theme for screenshot verification; null follows the system.</summary>
+    internal static ThemeVariant? ForcedTheme { get; private set; }
+
+    private static void ApplyForcedTheme()
+    {
+        if (ForcedTheme is { } theme && Application.Current is { } app)
+        {
+            app.RequestedThemeVariant = theme;
+        }
+    }
+
     private static int ScreenshotAbout(string outputPath)
     {
         AppBuilder.Configure<App>()
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithoutStarting();
+        ApplyForcedTheme();
 
         var window = new AboutWindow("zh-TW");
         window.Show();
@@ -71,6 +98,7 @@ internal static class Program
             .UseSkia()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
             .SetupWithoutStarting();
+        ApplyForcedTheme();
 
         var window = new MainWindow();
         if (photoPaths is { Length: > 0 }) window.LoadPathsSync(photoPaths);

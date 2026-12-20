@@ -52,7 +52,8 @@ public static class OutputPathPlanner
         string sourcePath,
         PhotoFormat inputFormat,
         ProcessingOptions options,
-        Func<string, bool>? exists = null)
+        Func<string, bool>? exists = null,
+        DateTime? exifTime = null)
     {
         exists ??= File.Exists;
         var sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(sourcePath))
@@ -69,7 +70,8 @@ public static class OutputPathPlanner
         };
 
         var outputFormat = ResolveOutputFormat(inputFormat, options.OutputFormat);
-        var baseName = Path.GetFileNameWithoutExtension(sourcePath) + "_timestamp";
+        var baseName = OutputFileNameFormatter.Format(
+            options.OutputFileNameFormat, sourcePath, exifTime, options.SequenceNumber).Name;
         var extension = GetExtension(outputFormat);
         var candidate = Path.Combine(outputDirectory, baseName + extension);
 

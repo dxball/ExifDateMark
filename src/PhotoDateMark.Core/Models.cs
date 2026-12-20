@@ -107,7 +107,9 @@ public sealed record ProcessingOptions(
     bool RemoveGps = true,
     bool SetOutputFileTimeToExifTime = false,
     bool IncludeShadow = true,
-    double OutlineWidthPercent = 4.5)
+    double OutlineWidthPercent = 4.5,
+    string OutputFileNameFormat = OutputFileNameFormatter.DefaultFormat,
+    int SequenceNumber = 1)
 {
     public int NormalizedQuality => Math.Clamp(Quality, 70, 100);
     public double NormalizedOutlineWidthPercent => Math.Clamp(OutlineWidthPercent, 0, 12);

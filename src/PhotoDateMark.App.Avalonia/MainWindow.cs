@@ -50,6 +50,10 @@ public sealed class MainWindow : Window
                 ["OfflineExplanation"] = "PhotoDateMark 完全離線處理照片，不會連網或上傳照片。",
                 ["ThirdPartyLicenses"] = "第三方授權", ["OpenSettingsFolder"] = "開啟設定資料夾",
                 ["OpenLogsFolder"] = "開啟記錄資料夾", ["CopyDiagnostics"] = "複製診斷資訊", ["Close"] = "關閉",
+                ["OutputFileNameFormat"] = "輸出檔名格式", ["FileNameExample"] = "範例",
+                ["FileNameFormatEmptyFallback"] = "空白將使用預設 %name_timestamp",
+                ["FileNameFormatUnknownTokens"] = "未知代碼",
+                ["FileNameFormatHelp"] = "可用代碼（日期時間取自 EXIF）：\n%name　原檔名（不含副檔名）\n%date　日期 yyyyMMdd\n%time　時間 HHmmss（24 小時制）\n%yyyy　年（4 位）　%yy　年（2 位）\n%MM　月　%dd　日\n%hh　時（24 小時制）　%mm　分　%ss　秒\n※ %MM 是月、%mm 是分，大小寫不同\n%no　流水號（至少 2 位，如 01）；%no3 為 3 位（如 001）\n%ext　原副檔名（不含點）\n%%　百分號 %\n副檔名依輸出格式自動加上，不用寫在格式裡。\n預設：%name_timestamp\n範例：%date_%time_%name_%no → 20261220_093538_IMG_1606_01.jpg",
             },
             ["en-US"] = new Dictionary<string, string>
             {
@@ -75,6 +79,10 @@ public sealed class MainWindow : Window
                 ["OfflineExplanation"] = "PhotoDateMark processes photos fully offline. It does not connect to the internet or upload photos.",
                 ["ThirdPartyLicenses"] = "Third-party licenses", ["OpenSettingsFolder"] = "Open settings folder",
                 ["OpenLogsFolder"] = "Open logs folder", ["CopyDiagnostics"] = "Copy diagnostics", ["Close"] = "Close",
+                ["OutputFileNameFormat"] = "Output file name format", ["FileNameExample"] = "Example",
+                ["FileNameFormatEmptyFallback"] = "Empty uses the default %name_timestamp",
+                ["FileNameFormatUnknownTokens"] = "Unknown tokens",
+                ["FileNameFormatHelp"] = "Tokens (date/time come from EXIF):\n%name　original file name (no extension)\n%date　date yyyyMMdd\n%time　time HHmmss (24-hour)\n%yyyy　year (4 digits)　%yy　year (2 digits)\n%MM　month　%dd　day\n%hh　hour (24-hour)　%mm　minute　%ss　second\nNote: %MM is month, %mm is minute (case matters)\n%no　sequence number (at least 2 digits, e.g. 01); %no3 = 3 digits (e.g. 001)\n%ext　original extension (no dot)\n%%　percent sign %\nThe extension is added automatically from the output format; do not include it.\nDefault: %name_timestamp\nExample: %date_%time_%name_%no → 20261220_093538_IMG_1606_01.jpg",
             },
             ["ja-JP"] = new Dictionary<string, string>
             {
@@ -101,6 +109,10 @@ public sealed class MainWindow : Window
                 ["OfflineExplanation"] = "PhotoDateMark は写真を完全にオフラインで処理します。インターネット接続や写真のアップロードは行いません。",
                 ["ThirdPartyLicenses"] = "サードパーティライセンス", ["OpenSettingsFolder"] = "設定フォルダーを開く",
                 ["OpenLogsFolder"] = "ログフォルダーを開く", ["CopyDiagnostics"] = "診断情報をコピー", ["Close"] = "閉じる",
+                ["OutputFileNameFormat"] = "出力ファイル名形式", ["FileNameExample"] = "例",
+                ["FileNameFormatEmptyFallback"] = "空欄の場合は既定の %name_timestamp を使用",
+                ["FileNameFormatUnknownTokens"] = "不明なコード",
+                ["FileNameFormatHelp"] = "コード（日時は EXIF から取得）：\n%name　元のファイル名（拡張子なし）\n%date　日付 yyyyMMdd\n%time　時刻 HHmmss（24時間）\n%yyyy　年（4桁）　%yy　年（2桁）\n%MM　月　%dd　日\n%hh　時（24時間）　%mm　分　%ss　秒\n※ %MM は月、%mm は分（大文字・小文字が異なります）\n%no　連番（2桁以上、例 01）；%no3 は3桁（例 001）\n%ext　元の拡張子（ドットなし）\n%%　パーセント %\n拡張子は出力形式に応じて自動で付くため、形式に書く必要はありません。\n既定：%name_timestamp\n例：%date_%time_%name_%no → 20261220_093538_IMG_1606_01.jpg",
             },
         };
 
@@ -172,6 +184,20 @@ public sealed class MainWindow : Window
     private readonly ComboBox _outputFormat = new() { Width = 200 };
     private readonly ComboBox _outputLocation = new() { Width = 220 };
     private readonly ComboBox _language = new() { Width = 230 };
+    private readonly TextBox _fileNameFormat = new() { Width = 300 };
+    private readonly TextBlock _fileNameFormatInfo = new()
+    {
+        Text = "ⓘ",
+        FontSize = 16,
+        FontFamily = new FontFamily("Segoe UI Symbol, Segoe UI, Inter"),
+        Foreground = Brushes.DodgerBlue,
+        Background = Brushes.Transparent,
+        Padding = new Thickness(2, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        Cursor = new Cursor(StandardCursorType.Help),
+    };
+    private readonly TextBlock _fileNamePreview = new()
+        { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 };
     private readonly Button _cancelButton = new() { IsEnabled = false };
     private readonly Border _previewBorder;
     private Grid? _splitGrid;
@@ -285,7 +311,11 @@ public sealed class MainWindow : Window
                 Children = { check, text },
             };
         });
-        _photoList.SelectionChanged += async (_, _) => await RefreshPreviewAsync();
+        _photoList.SelectionChanged += async (_, _) =>
+        {
+            UpdateFileNamePreview();
+            await RefreshPreviewAsync();
+        };
         _photoList.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Delete && !_busy) { RemoveSelected(); e.Handled = true; }
@@ -401,7 +431,8 @@ public sealed class MainWindow : Window
         _setFileTime.IsCheckedChanged += (_, _) => SaveSettings();
         _includeSubfolders.IsCheckedChanged += (_, _) => SaveSettings();
         _quality.ValueChanged += (_, _) => SaveSettings();
-        _outputFormat.SelectionChanged += (_, _) => SaveSettings();
+        _outputFormat.SelectionChanged += (_, _) => { SaveSettings(); UpdateFileNamePreview(); };
+        _fileNameFormat.TextChanged += (_, _) => { SaveSettings(); UpdateFileNamePreview(); };
         _outputLocation.SelectionChanged += (_, _) => SaveSettings();
 
         var chooseFolder = LocalizedButton("ChooseFolder");
@@ -433,6 +464,16 @@ public sealed class MainWindow : Window
         AddSetting(LocalizedCheckBox(_preserveExif, "PreserveExif"));
         AddSetting(LocalizedCheckBox(_removeGps, "RemoveGps"));
         AddSetting(LocalizedCheckBox(_setFileTime, "SetFileTime"));
+        var fileNameFormatLabel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        fileNameFormatLabel.Children.Add(LocalizedLabel("OutputFileNameFormat"));
+        fileNameFormatLabel.Children.Add(_fileNameFormatInfo);
+        AddSetting(fileNameFormatLabel); AddSetting(_fileNameFormat);
+        AddSetting(_fileNamePreview);
 
         var right = new DockPanel { Margin = new Thickness(6, 0, 12, 12) };
         DockPanel.SetDock(previewToolbar, Dock.Top);
@@ -589,6 +630,13 @@ public sealed class MainWindow : Window
         _sort.ItemsSource = new[] { T("SortName"), T("SortFormat"), T("SortSize"), T("SortTime"), T("SortSource"), T("SortStatus") };
         _sort.SelectedIndex = sortIndex;
         _photoList.ContextMenu = BuildContextMenu();
+        var fileNameFormatHelp = T("FileNameFormatHelp");
+        ToolTip.SetTip(_fileNameFormat, fileNameFormatHelp);
+        ToolTip.SetTip(_fileNameFormatInfo, fileNameFormatHelp);
+        ToolTip.SetShowDelay(_fileNameFormat, 300);
+        ToolTip.SetShowDelay(_fileNameFormatInfo, 300);
+        // Avalonia tooltips stay open while hovered (no auto-pop duration API).
+        UpdateFileNamePreview();
         UpdateStatus();
     }
 
@@ -607,6 +655,31 @@ public sealed class MainWindow : Window
         _removeGps.IsEnabled = _settings.PreserveExif;
         _setFileTime.IsChecked = _settings.SetOutputFileTimeToExifTime;
         _includeSubfolders.IsChecked = _settings.IncludeSubfolders;
+        _fileNameFormat.Text = _settings.OutputFileNameFormat;
+    }
+
+    private void UpdateFileNamePreview()
+    {
+        var item = _photoList.SelectedItem as PhotoItem;
+        var sourcePath = item?.Scan.Path ?? @"C:\IMG_1606.jpg";
+        var exifTime = item?.Scan.ExifTime ?? new DateTime(2026, 12, 20, 9, 35, 38);
+        var formatted = OutputFileNameFormatter.Format(
+            _fileNameFormat.Text, sourcePath, exifTime, sequenceNumber: 1);
+        var extension = OutputPathPlanner.GetExtension(OutputPathPlanner.ResolveOutputFormat(
+            item?.Scan.Format ?? PhotoFormat.Jpeg,
+            (OutputFormat)Math.Max(0, _outputFormat.SelectedIndex)));
+        var text = $"{T("FileNameExample")}: {formatted.Name}{extension}";
+        if (formatted.UsedFallback)
+        {
+            text += $" ({T("FileNameFormatEmptyFallback")})";
+        }
+
+        if (formatted.UnknownTokens.Count > 0)
+        {
+            text += $" ({T("FileNameFormatUnknownTokens")}: {string.Join(", ", formatted.UnknownTokens)})";
+        }
+
+        _fileNamePreview.Text = text;
     }
 
     private WatermarkColors CurrentColors()
@@ -649,6 +722,7 @@ public sealed class MainWindow : Window
             IncludeShadow = _shadow.IsChecked == true,
             OutlineWidthPercent = (double)(_outline.Value ?? 4.5m),
             SetOutputFileTimeToExifTime = _setFileTime.IsChecked == true,
+            OutputFileNameFormat = _fileNameFormat.Text ?? OutputFileNameFormatter.DefaultFormat,
             Language = _language.SelectedIndex switch
             { 1 => "zh-TW", 2 => "en-US", 3 => "ja-JP", _ => "FollowWindows" },
             WindowWidth = WindowState == WindowState.Maximized
@@ -687,7 +761,8 @@ public sealed class MainWindow : Window
         _removeGps.IsChecked == true,
         _setFileTime.IsChecked == true,
         _shadow.IsChecked == true,
-        (double)(_outline.Value ?? 4.5m));
+        (double)(_outline.Value ?? 4.5m),
+        _fileNameFormat.Text ?? OutputFileNameFormatter.DefaultFormat);
 
     private void SyncColorPickers()
     {
@@ -1100,8 +1175,11 @@ public sealed class MainWindow : Window
             BatchPlanner.MemoryBudgetBytes, BatchPlanner.MaxConcurrentPhotos);
         try
         {
-            var tasks = targets.Select(async item =>
+            var tasks = targets.Select(async (item, index) =>
             {
+                // Sequence numbers follow batch/list order, assigned before
+                // parallel processing starts (not completion order).
+                var itemOptions = options with { SequenceNumber = index + 1 };
                 ProcessingResult result;
                 try
                 {
@@ -1109,7 +1187,7 @@ public sealed class MainWindow : Window
                         BatchPlanner.EstimateMemoryBytes(item.Scan.Width, item.Scan.Height),
                         token);
                     result = await Task.Run(
-                        () => _processor.Process(item.Scan, options, token), token);
+                        () => _processor.Process(item.Scan, itemOptions, token), token);
                 }
                 catch (OperationCanceledException)
                 {

@@ -44,6 +44,16 @@ public sealed class MainForm : Form
     private readonly Button _retryFailed = new();
     private readonly Button _openOutputFolder = new();
     private readonly CheckBox _setOutputFileTime = new();
+    private readonly TextBox _fileNameFormat = new();
+    private readonly Label _fileNamePreview = new();
+    private readonly Label _fileNameFormatInfo = new();
+    private readonly ToolTip _toolTip = new()
+    {
+        InitialDelay = 300,
+        ReshowDelay = 100,
+        AutoPopDelay = 32767,
+        ShowAlways = true,
+    };
     private string? _lastOutputFolder;
     private List<ProcessingReportEntry> _lastReport = [];
     private readonly Button _textColorButton = new();
@@ -199,7 +209,11 @@ public sealed class MainForm : Form
             _list.Columns[i].Width = _settings.ListColumnWidths[i];
         }
         _list.ColumnWidthChanged += (_, _) => SaveCurrentSettings();
-        _list.SelectedIndexChanged += async (_, _) => await UpdatePreviewAsync();
+        _list.SelectedIndexChanged += async (_, _) =>
+        {
+            UpdateFileNamePreview();
+            await UpdatePreviewAsync();
+        };
         _list.ItemChecked += (_, _) => UpdateCounts();
         _list.ColumnClick += (_, e) => SortByColumn(e.Column);
         _list.KeyDown += (_, e) =>
@@ -221,8 +235,8 @@ public sealed class MainForm : Form
             Padding = new Padding(10, 0, 0, 0),
         };
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
         _mainSplit.Panel2.Controls.Add(right);
 
         var previewToolbar = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
@@ -272,16 +286,16 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 9,
+            RowCount = 11,
             AutoScroll = true,
             Padding = new Padding(0, 10, 0, 0),
         };
-        for (var row = 0; row < 8; row++)
+        for (var row = 0; row < 10; row++)
         {
-            settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+            settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         }
-        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 78));
-        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+        settings.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+        settings.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
         settings.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         right.Controls.Add(settings, 0, 2);
 
@@ -328,7 +342,7 @@ public sealed class MainForm : Form
         _outlineWidth.DecimalPlaces = 1;
         _outlineWidth.Increment = 0.5m;
         _outlineWidth.Value = (decimal)Math.Clamp(_settings.OutlineWidthPercent, 0, 12);
-        _outlineWidth.Width = 70;
+        _outlineWidth.Width = 60;
         _outlineWidth.ValueChanged += async (_, _) =>
         {
             SaveCurrentSettings();
@@ -342,7 +356,11 @@ public sealed class MainForm : Form
         _outputFormat.DropDownStyle = ComboBoxStyle.DropDownList;
         _outputFormat.Items.AddRange(["保持原格式", "JPG", "PNG"]);
         _outputFormat.SelectedIndex = (int)_settings.OutputFormat;
-        _outputFormat.SelectedIndexChanged += (_, _) => SaveCurrentSettings();
+        _outputFormat.SelectedIndexChanged += (_, _) =>
+        {
+            SaveCurrentSettings();
+            UpdateFileNamePreview();
+        };
         AddSetting(settings, 2, "輸出格式", _outputFormat);
 
         _outputLocation.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -392,6 +410,38 @@ public sealed class MainForm : Form
         _setOutputFileTime.CheckedChanged += (_, _) => SaveCurrentSettings();
         AddSetting(settings, 7, string.Empty, _setOutputFileTime);
 
+        _fileNameFormat.Text = _settings.OutputFileNameFormat;
+        _fileNameFormat.TextChanged += (_, _) =>
+        {
+            SaveCurrentSettings();
+            UpdateFileNamePreview();
+        };
+        var fileNameFormatLabel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            Margin = new Padding(0),
+        };
+        fileNameFormatLabel.Controls.Add(new Label
+        {
+            Text = "輸出檔名格式",
+            AutoSize = true,
+            Margin = new Padding(0, 8, 0, 0),
+        });
+        _fileNameFormatInfo.Text = "ⓘ";
+        _fileNameFormatInfo.AutoSize = true;
+        _fileNameFormatInfo.Font = new Font("Segoe UI Symbol", 12F);
+        _fileNameFormatInfo.ForeColor = SystemColors.HotTrack;
+        _fileNameFormatInfo.Cursor = Cursors.Help;
+        _fileNameFormatInfo.Margin = new Padding(4, 4, 0, 0);
+        fileNameFormatLabel.Controls.Add(_fileNameFormatInfo);
+        settings.Controls.Add(fileNameFormatLabel, 0, 8);
+        _fileNameFormat.Dock = DockStyle.Fill;
+        settings.Controls.Add(_fileNameFormat, 1, 8);
+        _fileNamePreview.AutoEllipsis = true;
+        _fileNamePreview.TextAlign = ContentAlignment.MiddleLeft;
+        AddSetting(settings, 9, string.Empty, _fileNamePreview);
+
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -438,7 +488,7 @@ public sealed class MainForm : Form
             }
         };
         actions.Controls.Add(_openOutputFolder);
-        settings.Controls.Add(actions, 0, 8);
+        settings.Controls.Add(actions, 0, 10);
         settings.SetColumnSpan(actions, 2);
 
         var progressPanel = new Panel
@@ -619,6 +669,7 @@ public sealed class MainForm : Form
 
     private async Task UpdatePreviewAsync()
     {
+        UpdateFileNamePreview();
         var photo = SelectedPhoto;
         if (photo is null || photo.Status == PhotoStatus.Missing)
         {
@@ -790,6 +841,7 @@ public sealed class MainForm : Form
                 IncludeShadow = _includeShadow.Checked,
                 OutlineWidthPercent = (double)_outlineWidth.Value,
                 SetOutputFileTimeToExifTime = _setOutputFileTime.Checked,
+                OutputFileNameFormat = _fileNameFormat.Text,
                 ListColumnWidths = _list.Columns.Cast<ColumnHeader>().Select(column => column.Width).ToArray(),
                 WindowLeft = bounds.Left,
                 WindowTop = bounds.Top,
@@ -831,7 +883,8 @@ public sealed class MainForm : Form
             _removeGps.Checked,
             IncludeShadow: _includeShadow.Checked,
             OutlineWidthPercent: (double)_outlineWidth.Value,
-            SetOutputFileTimeToExifTime: _setOutputFileTime.Checked);
+            SetOutputFileTimeToExifTime: _setOutputFileTime.Checked,
+            OutputFileNameFormat: _fileNameFormat.Text);
 
     private string? Preflight(IReadOnlyList<PhotoScanResult> photos, ProcessingOptions options)
     {
@@ -956,16 +1009,19 @@ public sealed class MainForm : Form
         try
         {
             var options = CurrentOptions;
-            var tasks = photos.Select(async entry =>
+            var tasks = photos.Select(async (entry, index) =>
             {
                 var (item, photo) = entry;
+                // Sequence numbers follow batch/list order, assigned before
+                // parallel processing starts (not completion order).
+                var itemOptions = options with { SequenceNumber = index + 1 };
                 try
                 {
                     using var lease = await gate.AcquireAsync(
                         BatchPlanner.EstimateMemoryBytes(photo.Width, photo.Height),
                         cancellationToken);
                     var result = await Task.Run(
-                        () => _processor.Process(photo, options, cancellationToken),
+                        () => _processor.Process(photo, itemOptions, cancellationToken),
                         CancellationToken.None);
                     if (result.Success)
                     {
@@ -1073,6 +1129,42 @@ public sealed class MainForm : Form
         }
         UpdateCounts();
         UpdateColorButtons();
+        var fileNameFormatHelp = UiText.Get("FileNameFormatHelp", languageCode);
+        _toolTip.SetToolTip(_fileNameFormat, fileNameFormatHelp);
+        _toolTip.SetToolTip(_fileNameFormatInfo, fileNameFormatHelp);
+        _fileNameFormatInfo.AccessibleName =
+            UiText.Get("OutputFileNameFormat", languageCode);
+        UpdateFileNamePreview();
+    }
+
+    private void UpdateFileNamePreview()
+    {
+        var photo = SelectedPhoto;
+        var sourcePath = photo?.Path ?? @"C:\IMG_1606.jpg";
+        var exifTime = photo?.ExifTime ?? new DateTime(2026, 12, 20, 9, 35, 38);
+        var formatted = OutputFileNameFormatter.Format(
+            _fileNameFormat.Text, sourcePath, exifTime, sequenceNumber: 1);
+        var outputFormat = _outputFormat.SelectedIndex switch
+        {
+            1 => OutputFormat.Jpeg,
+            2 => OutputFormat.Png,
+            _ => OutputFormat.KeepOriginal,
+        };
+        var extension = OutputPathPlanner.GetExtension(
+            OutputPathPlanner.ResolveOutputFormat(photo?.Format ?? PhotoFormat.Jpeg, outputFormat));
+        var languageCode = CurrentLanguageCode;
+        var text = $"{UiText.Get("FileNameExample", languageCode)}: {formatted.Name}{extension}";
+        if (formatted.UsedFallback)
+        {
+            text += $" ({UiText.Get("FileNameFormatEmptyFallback", languageCode)})";
+        }
+
+        if (formatted.UnknownTokens.Count > 0)
+        {
+            text += $" ({UiText.Get("FileNameFormatUnknownTokens", languageCode)}: {string.Join(", ", formatted.UnknownTokens)})";
+        }
+
+        _fileNamePreview.Text = text;
     }
 
     private void ApplyLanguageToControls(Control.ControlCollection controls, string languageCode)
@@ -1088,7 +1180,9 @@ public sealed class MainForm : Form
                 }
                 combo.SelectedIndex = selected;
             }
-            else if (control is not ListView and not PreviewControl)
+            else if (control is not ListView and not PreviewControl
+                     && control != _fileNameFormat && control != _fileNamePreview
+                     && control != _fileNameFormatInfo)
             {
                 control.Text = UiText.Translate(control.Text, languageCode);
             }

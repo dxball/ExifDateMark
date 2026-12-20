@@ -11,3 +11,5 @@ timestamped
 WebP
 WinForms
 xUnit
+HHmmss
+yyyyMMdd

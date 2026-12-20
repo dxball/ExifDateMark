@@ -24,6 +24,9 @@ public sealed record AppSettings
     public bool IncludeShadow { get; init; } = true;
     public double OutlineWidthPercent { get; init; } = 4.5;
     public bool SetOutputFileTimeToExifTime { get; init; }
+    // Missing in settings files written before custom file name formats;
+    // the initializer supplies the legacy default.
+    public string OutputFileNameFormat { get; init; } = OutputFileNameFormatter.DefaultFormat;
     public int? WindowLeft { get; init; }
     public int? WindowTop { get; init; }
     public int WindowWidth { get; init; } = 1280;
@@ -57,6 +60,13 @@ public sealed record AppSettings
             OutlineWidthPercent = double.IsFinite(OutlineWidthPercent) ? Math.Clamp(OutlineWidthPercent, 0, 12) : 4.5,
             ListColumnWidths = (ListColumnWidths ?? []).Select(width => Math.Clamp(width, 40, 600)).ToArray(),
             SplitterRatio = double.IsFinite(SplitterRatio) ? Math.Clamp(SplitterRatio, 0.3, 0.75) : 0.58,
+            // Null only from an explicit JSON null; empty is kept so the UI
+            // can warn and fall back instead of silently rewriting user input.
+            OutputFileNameFormat = OutputFileNameFormat is null
+                ? OutputFileNameFormatter.DefaultFormat
+                : OutputFileNameFormat.Length > 200
+                    ? OutputFileNameFormat[..200]
+                    : OutputFileNameFormat,
         };
     }
 

@@ -58,7 +58,7 @@ public sealed class MagickImageProcessor
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var outputPath = OutputPathPlanner.Plan(photo.Path, photo.Format, options);
+            var outputPath = OutputPathPlanner.Plan(photo.Path, photo.Format, options, exifTime: photo.ExifTime);
             var outputDirectory = Path.GetDirectoryName(outputPath)!;
             Directory.CreateDirectory(outputDirectory);
 
@@ -98,7 +98,7 @@ public sealed class MagickImageProcessor
                 {
                     // Another same-named photo published first; plan the next
                     // numbered name instead of failing or overwriting.
-                    outputPath = OutputPathPlanner.Plan(photo.Path, photo.Format, options);
+                    outputPath = OutputPathPlanner.Plan(photo.Path, photo.Format, options, exifTime: photo.ExifTime);
                 }
             }
             tempPath = null;

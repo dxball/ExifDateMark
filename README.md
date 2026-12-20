@@ -114,6 +114,6 @@ assets/                          app icon
 
 ## 授權
 
-本專案授權方式尚未決定（待作者 Dxball 確認，之後會補上 `LICENSE` 檔案）。
+本專案採用 [MIT 授權](LICENSE)，Copyright (c) 2026 Dxball。
 
 第三方元件授權見 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。

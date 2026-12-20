@@ -114,6 +114,6 @@ assets/                          App icon
 
 ## License
 
-The license for this project has not been decided yet (pending author Dxball's choice; a `LICENSE` file will be added then).
+This project is licensed under the [MIT License](LICENSE), Copyright (c) 2026 Dxball.
 
 See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for third-party licenses.
